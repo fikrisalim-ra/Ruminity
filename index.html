@@ -10,15 +10,15 @@
   <meta name="theme-color" content="#10b981" />
 
   <!-- Open Graph / Discord & WhatsApp Link Preview -->
-  <!-- TIP: Setelah deploy live, ganti `./assets/...` di og:image & twitter:image menjadi URL lengkap
-       (contoh: https://username.github.io/Ruminity/assets/galeri/foto-bareng/season-6/s6-bareng-01.jpeg)
-       supaya preview gambar di WhatsApp & Discord tampil 100% optimal! -->
   <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://fikrisalim-ra.github.io/Ruminity/" />
   <meta property="og:site_name" content="Ruminity · No Game No Life Community" />
   <meta property="og:title" content="Ruminity — Komunitas Minecraft" />
   <meta property="og:description"
     content="Komunitas mabar, have fun, dan random chat seputar Minecraft dengan gameplay casual maupun try hard. Bagian dari No Game No Life Community." />
-  <meta property="og:image" content="./assets/galeri/foto-bareng/season-6/s6-bareng-01.jpeg" />
+  <meta property="og:image"
+    content="https://fikrisalim-ra.github.io/Ruminity/assets/galeri/foto-bareng/season-6/s6-bareng-01.jpeg" />
+  <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:alt" content="Full Squad Ruminity Season 6" />
 
   <!-- Twitter / Discord Large Image Card -->
@@ -26,7 +26,8 @@
   <meta name="twitter:title" content="Ruminity — Komunitas Minecraft" />
   <meta name="twitter:description"
     content="Komunitas mabar, have fun, dan random chat seputar Minecraft. Bagian dari No Game No Life Community." />
-  <meta name="twitter:image" content="./assets/galeri/foto-bareng/season-6/s6-bareng-01.jpeg" />
+  <meta name="twitter:image"
+    content="https://fikrisalim-ra.github.io/Ruminity/assets/galeri/foto-bareng/season-6/s6-bareng-01.jpeg" />
 
   <link rel="icon" type="image/png" href="./assets/brand/ruminity-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -39,6 +40,11 @@
 <body class="bg-[#0c1116] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-100">
   <div id="root"></div>
   <script type="module" src="/src/main.jsx"></script>
+
+  <!-- Cloudflare Web Analytics -->
+  <script defer src="https://static.cloudflareinsights.com/beacon.min.js"
+    data-cf-beacon='{"token": "cd9730dcd51a4c97b73263fb83c09340"}'></script>
+  <!-- End Cloudflare Web Analytics -->
 </body>
 
 </html>

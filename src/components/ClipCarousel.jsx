@@ -141,7 +141,7 @@ export default function ClipCarousel({ clips = [], onHoverItem, onMoveTooltip, o
             onMouseLeave={() => onLeaveItem?.()}
           >
             <div className="glass-card-strong overflow-hidden border-emerald-400/30">
-              <div className="relative aspect-video w-full bg-[#090d12]">
+              <div className="relative aspect-video w-full overflow-hidden bg-[#090d12]">
                 {isPlaying ? (
                   <iframe
                     src={getYouTubeEmbedUrl(activeClip.youtubeUrl, true)}
@@ -154,24 +154,26 @@ export default function ClipCarousel({ clips = [], onHoverItem, onMoveTooltip, o
                   <button
                     type="button"
                     onClick={() => setIsPlaying(true)}
-                    className="group relative h-full w-full cursor-pointer focus:outline-none"
+                    className="group relative block h-full w-full overflow-hidden cursor-pointer focus:outline-none"
                     aria-label={`Putar video ${activeClip.caption}`}
                   >
-                    <img
-                      key={activeClip.id}
-                      src={getYouTubeThumbnail(activeClip.youtubeUrl, 'maxresdefault')}
-                      onLoad={handleThumbFallback(activeClip.youtubeUrl)}
-                      onError={handleThumbFallback(activeClip.youtubeUrl)}
-                      alt={activeClip.caption || 'Thumbnail Clip YouTube'}
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.025]"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/30 bg-emerald-500/90 text-slate-950 shadow-[0_10px_28px_rgba(16,185,129,0.45)] backdrop-blur-sm transition-transform duration-200 group-hover:scale-110">
+                    <div className="absolute inset-0 overflow-hidden">
+                      <img
+                        key={activeClip.id}
+                        src={getYouTubeThumbnail(activeClip.youtubeUrl, 'maxresdefault')}
+                        onLoad={handleThumbFallback(activeClip.youtubeUrl)}
+                        onError={handleThumbFallback(activeClip.youtubeUrl)}
+                        alt={activeClip.caption || 'Thumbnail Clip YouTube'}
+                        className="block h-full w-full object-cover transition-transform duration-500 will-change-transform group-hover:scale-[1.03]"
+                      />
+                    </div>
+                    <div className="pointer-events-none absolute -inset-px bg-gradient-to-t from-[#090d12]/90 via-black/25 to-transparent" />
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                      <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/30 bg-emerald-500/90 text-slate-950 shadow-[0_10px_28px_rgba(16,185,129,0.45)] backdrop-blur-sm transition-transform duration-300 group-hover:scale-110">
                         <Play className="h-6 w-6 fill-current ml-0.5" />
                       </span>
                     </div>
-                    <div className="absolute bottom-3 left-3 flex items-center gap-2">
+                    <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2">
                       <span className="rounded-md border border-emerald-400/35 bg-black/70 px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-300 backdrop-blur-sm">
                         {activeClip.season}
                       </span>

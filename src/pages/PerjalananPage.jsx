@@ -18,8 +18,8 @@ import { LAPORAN_KEUANGAN } from '../data/keuangan';
 import { assetUrl } from '../utils/helpers';
 
 // Geometri aliran gelombang horizontal full-bleed dengan jarak antar kartu & ekor garis yang lega
-const STEP_W = 400;
-const PAD_X = 280;
+const STEP_W = 470;
+const PAD_X = 300;
 const WAVE_BASE_Y = 88;
 const WAVE_AMP = 44;
 
@@ -201,7 +201,7 @@ export default function PerjalananPage({ onNavigate }) {
     closeTimerRef.current = setTimeout(() => {
       setModalSeasonId(null);
       closeTimerRef.current = null;
-    }, 200);
+    }, 300);
   }, []);
 
   const stepModalSeason = useCallback(
@@ -297,7 +297,7 @@ export default function PerjalananPage({ onNavigate }) {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => scrollTrackBy(-440)}
+              onClick={() => scrollTrackBy(-500)}
               className="ui-btn ui-btn-glass p-2 bg-[#0b1117]/70 backdrop-blur-md"
               aria-label="Geser perjalanan ke kiri"
             >
@@ -305,7 +305,7 @@ export default function PerjalananPage({ onNavigate }) {
             </button>
             <button
               type="button"
-              onClick={() => scrollTrackBy(440)}
+              onClick={() => scrollTrackBy(500)}
               className="ui-btn ui-btn-glass p-2 bg-[#0b1117]/70 backdrop-blur-md"
               aria-label="Geser perjalanan ke kanan"
             >
@@ -560,7 +560,7 @@ export default function PerjalananPage({ onNavigate }) {
       {/* ===================================================================== */}
       {activeModalSeason && (
         <div
-          className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3 sm:p-6 backdrop-blur-md transition-opacity duration-200 ${
+          className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3 sm:p-6 backdrop-blur-md transition-opacity duration-300 ${
             isModalVisible ? 'opacity-100' : 'opacity-0'
           }`}
           onClick={closeSeasonModal}
@@ -569,7 +569,7 @@ export default function PerjalananPage({ onNavigate }) {
           aria-labelledby="season-modal-title"
         >
           <div
-            className={`relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0f161f]/96 shadow-[0_28px_72px_rgba(0,0,0,0.75)] backdrop-blur-2xl transition-all duration-200 sm:h-[600px] sm:max-h-[85vh] ${
+            className={`relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0f161f]/96 shadow-[0_28px_72px_rgba(0,0,0,0.75)] backdrop-blur-2xl transition-all duration-300 sm:h-[600px] sm:max-h-[85vh] ${
               isModalVisible ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
             }`}
             onClick={(e) => e.stopPropagation()}

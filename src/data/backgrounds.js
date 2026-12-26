@@ -52,4 +52,5 @@ export const PAGE_BACKGROUNDS = {
   galeri: 'forest-lake',
   keuangan: 'dark-oak-river',
   percakapan: 'sunlit-river',
+  aktivitas: 'sunny-forest',
 };

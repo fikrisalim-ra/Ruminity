@@ -2,14 +2,23 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import BackgroundStage from './components/BackgroundStage';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import MobileNotice from './components/MobileNotice';
 import HomePage from './pages/HomePage';
 import PerjalananPage from './pages/PerjalananPage';
 import GaleriPage from './pages/GaleriPage';
 import KeuanganPage from './pages/KeuanganPage';
 import PercakapanPage from './pages/PercakapanPage';
+import AktivitasPage from './pages/AktivitasPage';
 import { BACKGROUNDS, PAGE_BACKGROUNDS } from './data/backgrounds';
 
-const VALID_PAGES = new Set(['home', 'perjalanan', 'galeri', 'keuangan', 'percakapan']);
+const VALID_PAGES = new Set([
+  'home',
+  'perjalanan',
+  'galeri',
+  'keuangan',
+  'percakapan',
+  'aktivitas',
+]);
 
 function getPageFromHash() {
   const hash = window.location.hash.replace(/^#\/?/, '').split('?')[0].toLowerCase();
@@ -81,11 +90,15 @@ export default function App() {
             {activePage === 'galeri' && <GaleriPage initialFilter={galeriFilter} />}
             {activePage === 'keuangan' && <KeuanganPage initialSeasonId={keuanganSeasonId} />}
             {activePage === 'percakapan' && <PercakapanPage />}
+            {activePage === 'aktivitas' && <AktivitasPage />}
           </div>
         </main>
 
         <Footer onNavigate={handleNavigate} />
       </div>
+
+      {/* Pop-up anjuran buka di desktop khusus pengunjung HP (bisa di-dismiss) */}
+      <MobileNotice />
     </div>
   );
 }

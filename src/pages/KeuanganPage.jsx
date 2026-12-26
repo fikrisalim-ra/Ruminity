@@ -74,7 +74,7 @@ export default function KeuanganPage({ initialSeasonId }) {
     buktiCloseTimerRef.current = setTimeout(() => {
       setBuktiModal(null);
       buktiCloseTimerRef.current = null;
-    }, 200);
+    }, 300);
   }, []);
 
   useEffect(() => {
@@ -470,7 +470,7 @@ export default function KeuanganPage({ initialSeasonId }) {
       {/* Modal Bukti Transfer dengan Animasi Fade + Zoom */}
       {buktiModal && (
         <div
-          className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md transition-opacity duration-200 ${
+          className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md transition-opacity duration-300 ${
             isBuktiVisible ? 'opacity-100' : 'opacity-0'
           }`}
           onClick={closeBuktiModal}
@@ -479,7 +479,7 @@ export default function KeuanganPage({ initialSeasonId }) {
           aria-label="Preview Bukti Transfer"
         >
           <div
-            className={`glass-card-strong w-full max-w-md overflow-hidden transition-all duration-200 ${
+            className={`glass-card-strong w-full max-w-md overflow-hidden transition-all duration-300 ${
               isBuktiVisible ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
             }`}
             onClick={(e) => e.stopPropagation()}

@@ -23,15 +23,23 @@ html {
 }
 
 /* ============================================================================
-   DYNAMIC MINECRAFT SCENIC BACKGROUND STAGE (terinspirasi web Pemujian)
+   DYNAMIC MINECRAFT SCENIC BACKGROUND STAGE (Anti-jump di mobile browser!)
    ============================================================================ */
+/* Memakai 100lvh (Large Viewport Height) agar tinggi BG terkunci dan tidak ikut
+   lompat / naik-turun patah saat address bar Chrome/Safari mobile muncul & hilang. */
 .bg-stage {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
   background-color: #0c1116;
+  transform: translate3d(0, 0, 0);
+  -webkit-transform: translate3d(0, 0, 0);
 }
 
 .bg-layer {
@@ -40,10 +48,12 @@ html {
   background-size: cover;
   background-position: center;
   opacity: 0;
-  transform: scale(1.03);
+  transform: translate3d(0, 0, 0) scale(1.03);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   filter: saturate(1.06) brightness(0.86);
-  transition: opacity 0.9s ease, transform 0.9s ease-out;
-  will-change: opacity, transform;
+  transition: opacity 0.95s ease;
+  will-change: opacity;
 }
 
 .bg-layer.is-active {
@@ -72,7 +82,7 @@ html {
 }
 
 /* ============================================================================
-   BALANCED TRANSLUCENT GLASS SURFACES ("Medium" — bukan terlalu gamey, bukan polos)
+   BALANCED TRANSLUCENT GLASS SURFACES ("Medium")
    ============================================================================ */
 .glass-card {
   background: var(--glass-bg);
@@ -112,8 +122,8 @@ html {
   gap: 0.5rem;
   font-weight: 600;
   border-radius: 10px;
-  transition: transform 0.15s ease, background-color 0.18s ease, border-color 0.18s ease,
-    box-shadow 0.18s ease, filter 0.15s ease;
+  transition: transform 0.18s ease, background-color 0.2s ease, border-color 0.2s ease,
+    box-shadow 0.2s ease, filter 0.18s ease;
   cursor: pointer;
   user-select: none;
 }
@@ -191,7 +201,7 @@ html {
     0 0 0 1px #100010,
     0 16px 38px rgba(0, 0, 0, 0.72),
     0 0 24px rgba(80, 0, 255, 0.22);
-  animation: mcTooltipPop 0.13s ease-out;
+  animation: mcTooltipPop 0.16s ease-out;
 }
 
 .mc-tooltip-inner {
@@ -203,7 +213,7 @@ html {
 @keyframes mcTooltipPop {
   from {
     opacity: 0;
-    transform: translateY(3px) scale(0.98);
+    transform: translateY(4px) scale(0.97);
   }
   to {
     opacity: 1;
@@ -212,7 +222,7 @@ html {
 }
 
 /* ============================================================================
-   PROGRESS BAR HALUS (KEUANGAN — SENTUHAN HALUS XP BAR TANPA KEBANYAKAN GIMMICK)
+   PROGRESS BAR HALUS (KEUANGAN)
    ============================================================================ */
 .progress-track {
   position: relative;
@@ -227,7 +237,7 @@ html {
   height: 100%;
   background: linear-gradient(90deg, #10b981 0%, #34d399 65%, #6ee7b7 100%);
   border-radius: 999px;
-  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 0.65s cubic-bezier(0.16, 1, 0.3, 1);
   box-shadow: 0 0 14px rgba(52, 211, 153, 0.45);
 }
 
@@ -241,6 +251,7 @@ html {
 .journey-scroll {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  -webkit-overflow-scrolling: touch;
 }
 
 .journey-scroll::-webkit-scrollbar {
@@ -262,12 +273,30 @@ html {
 }
 
 /* ============================================================================
-   ANIMASI HALUS UI (PAGE, MODAL, CLIP CAROUSEL, ACCORDION, DROPDOWN)
+   ANIMASI SMOOTH & SINEMATIK (PAGE, MODAL, CLIP CAROUSEL, ACCORDION, DROPDOWN)
    ============================================================================ */
 @keyframes pageEnter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(16px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.page-enter {
+  animation: pageEnter 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform, filter;
+}
+
+@keyframes modalContentFade {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
@@ -275,27 +304,14 @@ html {
   }
 }
 
-.page-enter {
-  animation: pageEnter 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes modalContentFade {
-  from {
-    opacity: 0.3;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 .modal-content-fade {
-  animation: modalContentFade 210ms ease-out;
+  animation: modalContentFade 340ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes dropdownPop {
   from {
     opacity: 0;
-    transform: translateY(-6px) scale(0.97);
+    transform: translateY(-8px) scale(0.97);
   }
   to {
     opacity: 1;
@@ -304,13 +320,13 @@ html {
 }
 
 .dropdown-pop {
-  animation: dropdownPop 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: dropdownPop 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes clipSlideFromRight {
   from {
-    opacity: 0.25;
-    transform: translateX(30px) scale(0.97);
+    opacity: 0;
+    transform: translateX(36px) scale(0.965);
   }
   to {
     opacity: 1;
@@ -320,8 +336,8 @@ html {
 
 @keyframes clipSlideFromLeft {
   from {
-    opacity: 0.25;
-    transform: translateX(-30px) scale(0.97);
+    opacity: 0;
+    transform: translateX(-36px) scale(0.965);
   }
   to {
     opacity: 1;
@@ -330,17 +346,17 @@ html {
 }
 
 .clip-slide-right {
-  animation: clipSlideFromRight 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: clipSlideFromRight 420ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .clip-slide-left {
-  animation: clipSlideFromLeft 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: clipSlideFromLeft 420ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes lightboxSlideRight {
   from {
-    opacity: 0.3;
-    transform: translateX(22px) scale(0.985);
+    opacity: 0;
+    transform: translateX(28px) scale(0.98);
   }
   to {
     opacity: 1;
@@ -350,8 +366,8 @@ html {
 
 @keyframes lightboxSlideLeft {
   from {
-    opacity: 0.3;
-    transform: translateX(-22px) scale(0.985);
+    opacity: 0;
+    transform: translateX(-28px) scale(0.98);
   }
   to {
     opacity: 1;
@@ -360,17 +376,17 @@ html {
 }
 
 .lightbox-slide-right {
-  animation: lightboxSlideRight 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: lightboxSlideRight 340ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .lightbox-slide-left {
-  animation: lightboxSlideLeft 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: lightboxSlideLeft 340ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes gridFadeIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -379,7 +395,7 @@ html {
 }
 
 .grid-fade-in {
-  animation: gridFadeIn 240ms ease-out;
+  animation: gridFadeIn 400ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Smooth CSS Grid Row Accordion untuk dropdown Keuangan */
@@ -388,8 +404,8 @@ html {
   grid-template-rows: 0fr;
   opacity: 0;
   transition:
-    grid-template-rows 300ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 220ms ease;
+    grid-template-rows 400ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 300ms ease;
 }
 
 .accordion-panel.is-open {

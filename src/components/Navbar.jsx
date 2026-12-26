@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { id: 'galeri', label: 'Galeri' },
   { id: 'keuangan', label: 'Keuangan' },
   { id: 'percakapan', label: 'Percakapan', badge: 'Soon' },
+  { id: 'aktivitas', label: 'Aktivitas', badge: 'Soon' },
 ];
 
 export default function Navbar({ activePage, onNavigate, bgChoice, onChangeBg }) {
@@ -59,8 +60,8 @@ export default function Navbar({ activePage, onNavigate, bgChoice, onChangeBg })
           </div>
         </button>
 
-        {/* Desktop Nav */}
-        <nav className="hidden md:flex items-center gap-1" aria-label="Navigasi Utama">
+        {/* Desktop Nav — responsif agar 6 menu tetap lega & tidak sempit */}
+        <nav className="hidden md:flex items-center gap-0.5 lg:gap-1" aria-label="Navigasi Utama">
           {NAV_ITEMS.map((item) => {
             const active = activePage === item.id;
             return (
@@ -68,7 +69,7 @@ export default function Navbar({ activePage, onNavigate, bgChoice, onChangeBg })
                 key={item.id}
                 type="button"
                 onClick={() => handleSelect(item.id)}
-                className={`relative flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-all cursor-pointer ${
+                className={`relative flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] lg:px-3.5 lg:text-sm font-medium whitespace-nowrap transition-all cursor-pointer ${
                   active
                     ? 'bg-emerald-500/15 text-emerald-200 border border-emerald-400/30'
                     : 'text-slate-300 border border-transparent hover:bg-white/[0.06] hover:text-white'
@@ -165,7 +166,7 @@ export default function Navbar({ activePage, onNavigate, bgChoice, onChangeBg })
             href={COMMUNITY_INFO.discordUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden lg:inline-flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-500/12 px-3 py-1.5 font-mono text-xs text-emerald-200 hover:bg-emerald-500/20 hover:border-emerald-400/50 transition-colors"
+            className="hidden xl:inline-flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-500/12 px-3 py-1.5 font-mono text-xs text-emerald-200 hover:bg-emerald-500/20 hover:border-emerald-400/50 transition-colors"
           >
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />

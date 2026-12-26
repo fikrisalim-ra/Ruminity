@@ -9,6 +9,7 @@ const FOOTER_NAV = [
   { id: 'galeri', label: 'Galeri' },
   { id: 'keuangan', label: 'Keuangan' },
   { id: 'percakapan', label: 'Percakapan' },
+  { id: 'aktivitas', label: 'Aktivitas' },
 ];
 
 export default function Footer({ onNavigate }) {

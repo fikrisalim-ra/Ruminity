@@ -22,9 +22,17 @@ const RARITY_LIGHTBOX_COLOR = {
   epic: 'text-[#ff55ff]',
 };
 
+function getColumnCount() {
+  if (typeof window === 'undefined') return 3;
+  if (window.innerWidth >= 1024) return 3;
+  if (window.innerWidth >= 640) return 2;
+  return 1;
+}
+
 export default function GaleriPage({ initialFilter }) {
   const [activeCategory, setActiveCategory] = useState(initialFilter?.kategori || 'Semua');
   const [selectedSeason, setSelectedSeason] = useState(initialFilter?.season || 'Semua');
+  const [columnCount, setColumnCount] = useState(getColumnCount);
   const [lightboxId, setLightboxId] = useState(null);
   const [isLightboxVisible, setIsLightboxVisible] = useState(false);
   const [lightboxDir, setLightboxDir] = useState('none');
@@ -32,6 +40,12 @@ export default function GaleriPage({ initialFilter }) {
 
   const [hoveredItem, setHoveredItem] = useState(null);
   const [cursorPos, setCursorPos] = useState(null);
+
+  useEffect(() => {
+    const handleResize = () => setColumnCount(getColumnCount());
+    window.addEventListener('resize', handleResize, { passive: true });
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -95,6 +109,15 @@ export default function GaleriPage({ initialFilter }) {
     });
   }, [activeCategory, selectedSeason]);
 
+  // Distribusi Masonry kiri-ke-kanan (modulo) agar kolom kanan tidak kosong saat item sedikit
+  const masonryColumns = useMemo(() => {
+    const cols = Array.from({ length: columnCount }, () => []);
+    filteredPhotos.forEach((item, index) => {
+      cols[index % columnCount].push(item);
+    });
+    return cols;
+  }, [filteredPhotos, columnCount]);
+
   const showClips =
     activeCategory === 'Clip' || (activeCategory === 'Semua' && filteredClips.length > 0);
 
@@ -120,7 +143,7 @@ export default function GaleriPage({ initialFilter }) {
     lightboxCloseTimerRef.current = setTimeout(() => {
       setLightboxId(null);
       lightboxCloseTimerRef.current = null;
-    }, 200);
+    }, 300);
   }, []);
 
   const stepLightbox = useCallback(
@@ -305,63 +328,67 @@ export default function GaleriPage({ initialFilter }) {
           ) : (
             <div
               key={`${activeCategory}-${selectedSeason}`}
-              className="grid-fade-in columns-1 gap-4 space-y-4 sm:columns-2 lg:columns-3 xl:columns-4"
+              className="grid-fade-in grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3"
             >
-              {filteredPhotos.map((item) => {
-                const hasLore = Boolean(item.deskripsi?.trim() || item.caption?.trim());
-                return (
-                  <figure
-                    key={item.id}
-                    className="group relative break-inside-avoid overflow-hidden rounded-xl border border-white/12 bg-[#0d1319]/80 shadow-[0_10px_28px_rgba(0,0,0,0.35)] transition-all duration-200 hover:border-emerald-400/50 hover:shadow-[0_14px_34px_rgba(16,185,129,0.16)]"
-                    onMouseEnter={(e) => handleHoverItem(item, e)}
-                    onMouseMove={handleMoveTooltip}
-                    onMouseLeave={handleLeaveItem}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleLeaveItem();
-                        openLightbox(item.id);
-                      }}
-                      className="block w-full text-left cursor-zoom-in focus:outline-none"
-                      aria-label={item.caption || `Buka foto ${item.kategori} ${item.season}`}
-                    >
-                      <div className="relative overflow-hidden bg-black/40">
-                        <img
-                          src={assetUrl(item.src)}
-                          alt={item.caption || `${item.kategori} ${item.season}`}
-                          loading="lazy"
-                          className="block h-auto w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                        />
+              {masonryColumns.map((colItems, colIdx) => (
+                <div key={`col-${colIdx}`} className="flex min-w-0 flex-col gap-4">
+                  {colItems.map((item) => {
+                    const hasLore = Boolean(item.deskripsi?.trim() || item.caption?.trim());
+                    return (
+                      <figure
+                        key={item.id}
+                        className="group relative overflow-hidden rounded-xl border border-white/12 bg-[#0d1319]/80 shadow-[0_10px_28px_rgba(0,0,0,0.35)] transition-all duration-300 hover:border-emerald-400/50 hover:shadow-[0_14px_34px_rgba(16,185,129,0.16)]"
+                        onMouseEnter={(e) => handleHoverItem(item, e)}
+                        onMouseMove={handleMoveTooltip}
+                        onMouseLeave={handleLeaveItem}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleLeaveItem();
+                            openLightbox(item.id);
+                          }}
+                          className="block w-full text-left cursor-zoom-in focus:outline-none"
+                          aria-label={item.caption || `Buka foto ${item.kategori} ${item.season}`}
+                        >
+                          <div className="relative overflow-hidden bg-black/40">
+                            <img
+                              src={assetUrl(item.src)}
+                              alt={item.caption || `${item.kategori} ${item.season}`}
+                              loading="lazy"
+                              className="block h-auto w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                            />
 
-                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/75 via-black/20 to-transparent opacity-80 group-hover:opacity-100 transition-opacity" />
+                            <div className="pointer-events-none absolute -inset-x-px -bottom-px h-16 bg-gradient-to-t from-black/78 via-black/25 to-transparent opacity-85 group-hover:opacity-100 transition-opacity" />
 
-                        <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-md border border-white/15 bg-black/70 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-300 backdrop-blur-sm">
-                            {item.season}
-                          </span>
-                          <span className="rounded-md bg-black/60 px-2 py-0.5 font-mono text-[10px] text-slate-200 backdrop-blur-sm">
-                            {item.kategori}
-                          </span>
-                        </div>
+                            <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5">
+                              <span className="rounded-md border border-white/15 bg-black/70 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-300 backdrop-blur-sm">
+                                {item.season}
+                              </span>
+                              <span className="rounded-md bg-black/60 px-2 py-0.5 font-mono text-[10px] text-slate-200 backdrop-blur-sm">
+                                {item.kategori}
+                              </span>
+                            </div>
 
-                        {hasLore && (
-                          <div className="pointer-events-none absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-md border border-purple-400/45 bg-[#140522]/85 px-2 py-0.5 font-mono text-[10px] font-semibold text-purple-200 backdrop-blur-sm">
-                            <EnchantedBookIcon className="h-3.5 w-3.5" />
-                            <span>Lore</span>
+                            {hasLore && (
+                              <div className="pointer-events-none absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-md border border-purple-400/45 bg-[#140522]/85 px-2 py-0.5 font-mono text-[10px] font-semibold text-purple-200 backdrop-blur-sm">
+                                <EnchantedBookIcon className="h-3.5 w-3.5" />
+                                <span>Lore</span>
+                              </div>
+                            )}
+
+                            {item.caption?.trim() && (
+                              <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 px-3 py-2 text-xs font-semibold text-white truncate">
+                                {item.caption}
+                              </figcaption>
+                            )}
                           </div>
-                        )}
-
-                        {item.caption?.trim() && (
-                          <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 px-3 py-2 text-xs font-semibold text-white truncate">
-                            {item.caption}
-                          </figcaption>
-                        )}
-                      </div>
-                    </button>
-                  </figure>
-                );
-              })}
+                        </button>
+                      </figure>
+                    );
+                  })}
+                </div>
+              ))}
             </div>
           )}
         </section>
@@ -373,7 +400,7 @@ export default function GaleriPage({ initialFilter }) {
       {/* Lightbox Modal Fullscreen dengan Animasi Fade + Zoom & Directional Slide */}
       {activePhoto && (
         <div
-          className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/88 p-3 sm:p-6 backdrop-blur-md transition-opacity duration-200 ${
+          className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/88 p-3 sm:p-6 backdrop-blur-md transition-opacity duration-300 ${
             isLightboxVisible ? 'opacity-100' : 'opacity-0'
           }`}
           onClick={closeLightbox}
@@ -382,7 +409,7 @@ export default function GaleriPage({ initialFilter }) {
           aria-label="Preview Foto Fullscreen"
         >
           <div
-            className={`glass-card-strong relative flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden transition-all duration-200 ${
+            className={`glass-card-strong relative flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden transition-all duration-300 ${
               isLightboxVisible ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
             }`}
             onClick={(e) => e.stopPropagation()}

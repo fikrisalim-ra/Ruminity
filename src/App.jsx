@@ -9,6 +9,7 @@ import GaleriPage from './pages/GaleriPage';
 import KeuanganPage from './pages/KeuanganPage';
 import PercakapanPage from './pages/PercakapanPage';
 import AktivitasPage from './pages/AktivitasPage';
+import AdminPage from './pages/AdminPage';
 import { BACKGROUNDS, PAGE_BACKGROUNDS } from './data/backgrounds';
 
 const VALID_PAGES = new Set([
@@ -18,6 +19,7 @@ const VALID_PAGES = new Set([
   'keuangan',
   'percakapan',
   'aktivitas',
+  'admin',
 ]);
 
 function getPageFromHash() {
@@ -87,10 +89,15 @@ export default function App() {
           <div key={activePage} className="page-enter">
             {activePage === 'home' && <HomePage onNavigate={handleNavigate} />}
             {activePage === 'perjalanan' && <PerjalananPage onNavigate={handleNavigate} />}
-            {activePage === 'galeri' && <GaleriPage initialFilter={galeriFilter} />}
-            {activePage === 'keuangan' && <KeuanganPage initialSeasonId={keuanganSeasonId} />}
+            {activePage === 'galeri' && (
+              <GaleriPage initialFilter={galeriFilter} onNavigate={handleNavigate} />
+            )}
+            {activePage === 'keuangan' && (
+              <KeuanganPage initialSeasonId={keuanganSeasonId} onNavigate={handleNavigate} />
+            )}
             {activePage === 'percakapan' && <PercakapanPage />}
             {activePage === 'aktivitas' && <AktivitasPage />}
+            {activePage === 'admin' && <AdminPage />}
           </div>
         </main>
 

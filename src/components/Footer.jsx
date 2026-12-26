@@ -10,6 +10,7 @@ const FOOTER_NAV = [
   { id: 'keuangan', label: 'Keuangan' },
   { id: 'percakapan', label: 'Percakapan' },
   { id: 'aktivitas', label: 'Aktivitas' },
+  { id: 'admin', label: 'Info & Admin' },
 ];
 
 export default function Footer({ onNavigate }) {
@@ -99,9 +100,19 @@ export default function Footer({ onNavigate }) {
 
         {/* Bottom bar + Credit 9minecraft */}
         <div className="mt-8 flex flex-col gap-2 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-mono text-slate-400">
-            &copy; {new Date().getFullYear()} Ruminity · No Game No Life Community
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="font-mono text-slate-400">
+              &copy; {new Date().getFullYear()} Ruminity · No Game No Life Community
+            </p>
+            <span className="text-slate-600">·</span>
+            <button
+              type="button"
+              onClick={() => onNavigate('admin')}
+              className="text-emerald-300/90 hover:text-emerald-200 underline underline-offset-2 transition-colors cursor-pointer"
+            >
+              Info &amp; Admin
+            </button>
+          </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-400">
             <span>
               Wallpaper BG:{' '}

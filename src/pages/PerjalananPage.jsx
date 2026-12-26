@@ -30,7 +30,6 @@ function buildSmoothWavePath(points, totalWidth) {
 
   const first = points[0];
   const last = points[points.length - 1];
-  // Perpanjang gelombang secara natural jauh sebelum S0 dan jauh setelah S8 agar mengalir halus & tidak putus
   const extended = [
     { x: 0, y: WAVE_BASE_Y + 18 },
     { x: Math.round(first.x * 0.45), y: first.y + 34 },
@@ -70,11 +69,19 @@ export default function PerjalananPage({ onNavigate }) {
     []
   );
 
-  // State modal dengan animasi open/close 200ms (fade + subtle zoom scale-95 -> scale-100)
+  // State modal, chapter aktif di tengah viewport, & hover preview pada floating dock
   const [modalSeasonId, setModalSeasonId] = useState(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
+  const [centerSeasonId, setCenterSeasonId] = useState(
+    () => chronologicalSeasons[chronologicalSeasons.length - 1]?.id || ''
+  );
+  const [navTargetId, setNavTargetId] = useState(null);
+  const [dockHoveredSeason, setDockHoveredSeason] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
+
   const closeTimerRef = useRef(null);
+  const arrivalRafRef = useRef(null);
+  const arrivalOpenTimerRef = useRef(null);
   const scrollRef = useRef(null);
   const dragStateRef = useRef({ active: false, startX: 0, startScrollLeft: 0, moved: false });
   const suppressClickRef = useRef(false);
@@ -87,6 +94,34 @@ export default function PerjalananPage({ onNavigate }) {
     }));
   }, [chronologicalSeasons]);
 
+  // Partikel bintang halus di sekitar aliran gelombang (posisi deterministik agar 0 re-render)
+  const ambientStars = useMemo(() => {
+    const stars = [];
+    nodes.forEach((n, idx) => {
+      stars.push(
+        {
+          id: `st-a-${idx}`,
+          cx: n.x - 120,
+          cy: n.y - 26 + ((idx * 17) % 24),
+          r: idx % 2 === 0 ? 2.1 : 1.5,
+          delay: `${(idx * 0.7) % 4}s`,
+          duration: `${5 + (idx % 3)}s`,
+          color: idx === nodes.length - 1 ? '#fde68a' : '#a7f3d0',
+        },
+        {
+          id: `st-b-${idx}`,
+          cx: n.x + 110,
+          cy: n.y + 22 - ((idx * 13) % 26),
+          r: idx % 3 === 0 ? 2.4 : 1.4,
+          delay: `${(idx * 1.1 + 1.2) % 4.5}s`,
+          duration: `${6 + (idx % 3)}s`,
+          color: idx >= nodes.length - 2 ? '#fcd34d' : '#bae6fd',
+        }
+      );
+    });
+    return stars;
+  }, [nodes]);
+
   const trackWidth = PAD_X * 2 + chronologicalSeasons.length * STEP_W;
   const wavePath = useMemo(() => buildSmoothWavePath(nodes, trackWidth), [nodes, trackWidth]);
   const wavePathSecondary = useMemo(
@@ -98,19 +133,52 @@ export default function PerjalananPage({ onNavigate }) {
     [nodes, trackWidth]
   );
 
+  // Batalkan navigasi scroll-lalu-buka yang sedang berjalan
+  const cancelPendingArrival = useCallback(() => {
+    if (arrivalRafRef.current) {
+      cancelAnimationFrame(arrivalRafRef.current);
+      arrivalRafRef.current = null;
+    }
+    if (arrivalOpenTimerRef.current) {
+      clearTimeout(arrivalOpenTimerRef.current);
+      arrivalOpenTimerRef.current = null;
+    }
+    setNavTargetId(null);
+  }, []);
+
+  // Deteksi chapter yang paling dekat dengan pusat horizontal layar saat scroll/drag
+  const updateCenterSeason = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el || !nodes.length) return;
+    const viewportCenter = el.scrollLeft + el.clientWidth / 2;
+    let closest = nodes[0];
+    let minDist = Infinity;
+    for (const n of nodes) {
+      const dist = Math.abs(n.x - viewportCenter);
+      if (dist < minDist) {
+        minDist = dist;
+        closest = n;
+      }
+    }
+    setCenterSeasonId(closest.season.id);
+  }, [nodes]);
+
+  // Saat halaman pertama kali dibuka, tampilkan sisi kanan (season terbaru + Season 8 OTW)
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     el.scrollLeft = el.scrollWidth;
-  }, []);
+    updateCenterSeason();
+  }, [updateCenterSeason]);
 
   useEffect(() => {
     return () => {
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      cancelPendingArrival();
     };
-  }, []);
+  }, [cancelPendingArrival]);
 
-  // Click-and-drag mouse scrolling ala Journey Log game (dengan proteksi agar drag tidak memicu klik modal)
+  // Click-and-drag mouse scrolling ala Journey Log game
   useEffect(() => {
     const handleMouseMove = (e) => {
       const drag = dragStateRef.current;
@@ -120,6 +188,7 @@ export default function PerjalananPage({ onNavigate }) {
       if (!drag.moved && Math.abs(dx) > 6) {
         drag.moved = true;
         setIsDragging(true);
+        cancelPendingArrival();
       }
       if (drag.moved) {
         e.preventDefault();
@@ -151,7 +220,7 @@ export default function PerjalananPage({ onNavigate }) {
       window.removeEventListener('mouseup', handleMouseUp);
       window.removeEventListener('blur', handleMouseUp);
     };
-  }, []);
+  }, [cancelPendingArrival]);
 
   const handleTrackMouseDown = (e) => {
     if (e.button !== 0 || !scrollRef.current) return;
@@ -170,30 +239,113 @@ export default function PerjalananPage({ onNavigate }) {
   const activeModalSeason =
     activeModalIndex >= 0 ? chronologicalSeasons[activeModalIndex] : null;
 
-  const scrollToChapter = useCallback(
+  const getTargetScrollLeft = useCallback(
     (seasonId) => {
       const idx = chronologicalSeasons.findIndex((s) => s.id === seasonId);
-      if (idx < 0 || !scrollRef.current) return;
-      const targetX = PAD_X + idx * STEP_W + STEP_W / 2 - scrollRef.current.clientWidth / 2;
-      scrollRef.current.scrollTo({ left: Math.max(0, targetX), behavior: 'smooth' });
+      const el = scrollRef.current;
+      if (idx < 0 || !el) return 0;
+      const raw = PAD_X + idx * STEP_W + STEP_W / 2 - el.clientWidth / 2;
+      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+      return Math.min(maxScroll, Math.max(0, raw));
     },
     [chronologicalSeasons]
   );
 
+  const scrollToChapter = useCallback(
+    (seasonId) => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const targetX = getTargetScrollLeft(seasonId);
+      el.scrollTo({ left: targetX, behavior: 'smooth' });
+    },
+    [getTargetScrollLeft]
+  );
+
+  const revealModalImmediate = useCallback((seasonId) => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setNavTargetId(null);
+    setModalSeasonId(seasonId);
+    requestAnimationFrame(() => {
+      setIsModalVisible(true);
+    });
+  }, []);
+
+  // Klik langsung di kartu/node: center & buka modal
   const openSeasonModal = useCallback(
     (seasonId, fromTrack = false) => {
       if (fromTrack && suppressClickRef.current) return;
-      if (closeTimerRef.current) {
-        clearTimeout(closeTimerRef.current);
-        closeTimerRef.current = null;
-      }
-      setModalSeasonId(seasonId);
+      cancelPendingArrival();
       scrollToChapter(seasonId);
-      requestAnimationFrame(() => {
-        setIsModalVisible(true);
-      });
+      revealModalImmediate(seasonId);
     },
-    [scrollToChapter]
+    [cancelPendingArrival, scrollToChapter, revealModalImmediate]
+  );
+
+  // Klik dari Floating Dock Bawah: geser dulu sampai chapter tiba di tengah, BARU buka modal!
+  const handleDockSelectChapter = useCallback(
+    (seasonId) => {
+      cancelPendingArrival();
+      const el = scrollRef.current;
+      if (!el) {
+        revealModalImmediate(seasonId);
+        return;
+      }
+
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const targetX = getTargetScrollLeft(seasonId);
+      const distance = Math.abs(targetX - el.scrollLeft);
+
+      setNavTargetId(seasonId);
+      setCenterSeasonId(seasonId);
+
+      // Jika sudah dekat atau prefers-reduced-motion aktif, beri jeda singkat lalu buka
+      if (prefersReduced || distance < 14) {
+        el.scrollTo({ left: targetX, behavior: prefersReduced ? 'auto' : 'smooth' });
+        arrivalOpenTimerRef.current = setTimeout(() => {
+          revealModalImmediate(seasonId);
+        }, prefersReduced ? 40 : 200);
+        return;
+      }
+
+      // Mulai smooth scroll dan pantau sampai posisi scroll benar-benar tiba di chapter tujuan
+      el.scrollTo({ left: targetX, behavior: 'smooth' });
+
+      const startTime = performance.now();
+      let lastPos = el.scrollLeft;
+      let stableFrames = 0;
+
+      const watchArrival = (now) => {
+        const current = el.scrollLeft;
+        const remaining = Math.abs(current - targetX);
+        const elapsed = now - startTime;
+
+        if (Math.abs(current - lastPos) < 0.6 && elapsed > 120) {
+          stableFrames += 1;
+        } else {
+          stableFrames = 0;
+        }
+        lastPos = current;
+
+        if (remaining <= 4 || stableFrames >= 4 || elapsed >= 950) {
+          arrivalRafRef.current = null;
+          // Jeda sinematik singkat saat kartu sudah tiba & menyala di tengah sebelum modal muncul
+          arrivalOpenTimerRef.current = setTimeout(() => {
+            revealModalImmediate(seasonId);
+          }, 190);
+          return;
+        }
+
+        arrivalRafRef.current = requestAnimationFrame(watchArrival);
+      };
+
+      arrivalRafRef.current = requestAnimationFrame(watchArrival);
+    },
+    [cancelPendingArrival, getTargetScrollLeft, revealModalImmediate]
   );
 
   const closeSeasonModal = useCallback(() => {
@@ -233,6 +385,7 @@ export default function PerjalananPage({ onNavigate }) {
   }, [activeModalSeason, closeSeasonModal, stepModalSeason]);
 
   const scrollTrackBy = (delta) => {
+    cancelPendingArrival();
     scrollRef.current?.scrollBy({ left: delta, behavior: 'smooth' });
   };
 
@@ -248,11 +401,14 @@ export default function PerjalananPage({ onNavigate }) {
 
   const firstRoman = chronologicalSeasons[0]?.roman || '0';
   const lastRoman = chronologicalSeasons[chronologicalSeasons.length - 1]?.roman || 'VIII';
+  const completedCount = chronologicalSeasons.filter((s) => s.status === 'selesai').length;
+  const highlightedSeasonId =
+    (isModalVisible && modalSeasonId) || navTargetId || centerSeasonId;
 
   return (
     <div className="relative flex min-h-[80vh] w-full flex-col justify-between py-6 sm:py-8">
       {/* ===================================================================== */}
-      {/* FLOATING TOP BAR FULL-WIDTH ALA JOURNEY LOG                           */}
+      {/* FLOATING TOP BAR MINIMAL (JUDUL + RINGKASAN ARSIP)                    */}
       {/* ===================================================================== */}
       <div className="flex w-full flex-wrap items-center justify-between gap-4 px-4 sm:px-6 lg:px-12">
         <div className="flex items-center gap-3">
@@ -269,57 +425,21 @@ export default function PerjalananPage({ onNavigate }) {
           </div>
         </div>
 
-        {/* Kontrol Navigasi Angka Romawi (0, I–VIII) + Panah Geser */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/12 bg-[#0b1117]/72 p-1 backdrop-blur-md">
-            {chronologicalSeasons.map((s) => {
-              const isSelected = s.id === modalSeasonId && isModalVisible;
-              const isOtw = s.status === 'otw';
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => openSeasonModal(s.id)}
-                  title={`${s.label}: ${s.judul}`}
-                  className={`rounded-lg px-2.5 py-1 font-roman text-xs font-bold transition-all cursor-pointer ${
-                    isSelected
-                      ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50'
-                      : isOtw
-                        ? 'text-amber-300/90 hover:bg-white/[0.08]'
-                        : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                  }`}
-                >
-                  {s.roman}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => scrollTrackBy(-500)}
-              className="ui-btn ui-btn-glass p-2 bg-[#0b1117]/70 backdrop-blur-md"
-              aria-label="Geser perjalanan ke kiri"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollTrackBy(500)}
-              className="ui-btn ui-btn-glass p-2 bg-[#0b1117]/70 backdrop-blur-md"
-              aria-label="Geser perjalanan ke kanan"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
+        {/* Badge progres ringkas ala chapter log */}
+        <div className="hidden sm:inline-flex items-center gap-2.5 rounded-xl border border-white/12 bg-[#0b1117]/68 px-3.5 py-2 font-mono text-xs text-slate-300 backdrop-blur-md">
+          <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+          <span>
+            <strong className="text-white">{completedCount}</strong> Chapter Tercatat
+          </span>
+          <span className="text-slate-600">·</span>
+          <span className="text-amber-300">1 OTW</span>
         </div>
       </div>
 
       {/* ===================================================================== */}
       {/* FULL-BLEED HORIZONTAL FLOWING WAVE STAGE                              */}
       {/* ===================================================================== */}
-      <div className="relative my-auto w-full py-4">
+      <div className="relative my-auto w-full py-2">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 left-0 z-20 w-8 sm:w-16 bg-gradient-to-r from-[#0a0f14]/80 to-transparent"
@@ -332,6 +452,7 @@ export default function PerjalananPage({ onNavigate }) {
         <div
           ref={scrollRef}
           onMouseDown={handleTrackMouseDown}
+          onScroll={updateCenterSeason}
           className={`journey-scroll relative w-full overflow-x-auto pb-8 pt-4 select-none ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab'
           }`}
@@ -343,22 +464,22 @@ export default function PerjalananPage({ onNavigate }) {
               height: '500px',
             }}
           >
-            {/* Flowing Luminous Ribbon SVG */}
+            {/* Flowing Luminous Ribbon SVG + Arus Energi Berkelanjutan + Partikel Bintang */}
             <svg
               width={trackWidth}
-              height="220"
-              viewBox={`0 0 ${trackWidth} 220`}
+              height="240"
+              viewBox={`0 0 ${trackWidth} 240`}
               className="pointer-events-none absolute top-0 left-0 z-0 overflow-visible"
               aria-hidden="true"
             >
               <defs>
                 <linearGradient id="journeyStreamCore" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#94a3b8" stopOpacity="0" />
-                  <stop offset="7%" stopColor="#94a3b8" stopOpacity="0.55" />
-                  <stop offset="30%" stopColor="#6ee7b7" stopOpacity="0.92" />
-                  <stop offset="68%" stopColor="#e0f2fe" stopOpacity="0.96" />
-                  <stop offset="88%" stopColor="#fde68a" stopOpacity="0.92" />
-                  <stop offset="94%" stopColor="#a78bfa" stopOpacity="0.5" />
+                  <stop offset="7%" stopColor="#94a3b8" stopOpacity="0.52" />
+                  <stop offset="30%" stopColor="#6ee7b7" stopOpacity="0.88" />
+                  <stop offset="68%" stopColor="#e0f2fe" stopOpacity="0.92" />
+                  <stop offset="88%" stopColor="#fde68a" stopOpacity="0.88" />
+                  <stop offset="94%" stopColor="#a78bfa" stopOpacity="0.45" />
                   <stop offset="100%" stopColor="#a78bfa" stopOpacity="0" />
                 </linearGradient>
 
@@ -371,11 +492,44 @@ export default function PerjalananPage({ onNavigate }) {
                   <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
                 </linearGradient>
 
+                <linearGradient id="journeyEnergyPulse" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#6ee7b7" stopOpacity="0" />
+                  <stop offset="10%" stopColor="#a7f3d0" stopOpacity="0.95" />
+                  <stop offset="55%" stopColor="#ffffff" stopOpacity="1" />
+                  <stop offset="88%" stopColor="#fde68a" stopOpacity="0.95" />
+                  <stop offset="100%" stopColor="#fde68a" stopOpacity="0" />
+                </linearGradient>
+
                 <filter id="streamBlur" x="-10%" y="-80%" width="120%" height="260%">
                   <feGaussianBlur stdDeviation="9" />
                 </filter>
+
+                <filter id="energyGlow" x="-5%" y="-60%" width="110%" height="220%">
+                  <feGaussianBlur stdDeviation="2.5" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
               </defs>
 
+              {/* Partikel stardust halus yang mengambang di sepanjang pita */}
+              {ambientStars.map((st) => (
+                <circle
+                  key={st.id}
+                  cx={st.cx}
+                  cy={st.cy}
+                  r={st.r}
+                  fill={st.color}
+                  className="journey-star-float"
+                  style={{
+                    animationDelay: st.delay,
+                    animationDuration: st.duration,
+                  }}
+                />
+              ))}
+
+              {/* Aura lebar lembut */}
               <path
                 d={wavePath}
                 fill="none"
@@ -383,32 +537,57 @@ export default function PerjalananPage({ onNavigate }) {
                 strokeWidth="26"
                 filter="url(#streamBlur)"
               />
+              {/* Garis bayangan sekunder */}
               <path
                 d={wavePathSecondary}
                 fill="none"
                 stroke="url(#journeyStreamCore)"
                 strokeWidth="1.2"
-                strokeOpacity="0.34"
+                strokeOpacity="0.32"
               />
+              {/* Pita inti */}
               <path
                 d={wavePath}
                 fill="none"
                 stroke="url(#journeyStreamCore)"
-                strokeWidth="2.6"
+                strokeWidth="2.4"
                 strokeLinecap="round"
+              />
+              {/* Lapisan arus cahaya mengalir kontinu (stroke-dashoffset) */}
+              <path
+                d={wavePath}
+                fill="none"
+                stroke="url(#journeyEnergyPulse)"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                strokeDasharray="110 260"
+                filter="url(#energyGlow)"
+                className="journey-energy-flow"
+              />
+              {/* Benang cahaya tipis sekunder untuk ritme organik */}
+              <path
+                d={wavePathSecondary}
+                fill="none"
+                stroke="url(#journeyEnergyPulse)"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                strokeDasharray="36 210"
+                strokeOpacity="0.7"
+                className="journey-energy-shimmer"
               />
             </svg>
 
-            {/* Node & Season Cards sepanjang garis gelombang */}
+            {/* Node & Season Cards sepanjang garis gelombang (group/chapter menghubungkan hover card -> node!) */}
             {nodes.map(({ season, x, y }) => {
-              const isSelected = season.id === modalSeasonId && isModalVisible;
+              const isHighlighted = season.id === highlightedSeasonId;
+              const isArriving = season.id === navTargetId;
               const isOtw = season.status === 'otw';
               const hasSponsor = Boolean(season.sponsor);
 
               return (
                 <div
                   key={season.id}
-                  className="absolute z-10 flex flex-col items-center"
+                  className="group/chapter absolute z-10 flex flex-col items-center"
                   style={{
                     left: `${x}px`,
                     top: `${y - 24}px`,
@@ -421,44 +600,57 @@ export default function PerjalananPage({ onNavigate }) {
                     type="button"
                     onClick={() => openSeasonModal(season.id, true)}
                     aria-label={`Buka detail ${season.label}: ${season.judul}`}
-                    className={`group relative flex h-12 w-12 items-center justify-center rounded-full border transition-all duration-300 cursor-pointer ${
-                      isSelected
-                        ? 'border-emerald-300 bg-[#0d1917]/95 shadow-[0_0_26px_rgba(52,211,153,0.6)] scale-110'
-                        : isOtw
-                          ? 'border-amber-300/65 bg-[#14171f]/90 hover:border-amber-200 hover:scale-105'
-                          : 'border-white/40 bg-[#10171f]/90 hover:border-emerald-300/85 hover:scale-105'
+                    className={`relative flex h-12 w-12 items-center justify-center rounded-full border transition-all duration-500 cursor-pointer ${
+                      isOtw
+                        ? 'journey-gold-breathe bg-[#16171f]/95 group-hover/chapter:scale-110'
+                        : isHighlighted
+                          ? 'border-emerald-300 bg-[#0d1917]/95 shadow-[0_0_26px_rgba(52,211,153,0.6)] scale-110'
+                          : hasSponsor
+                            ? 'border-amber-300/60 bg-[#141720]/90 group-hover/chapter:border-amber-300 group-hover/chapter:shadow-[0_0_24px_rgba(251,191,36,0.5)] group-hover/chapter:scale-110'
+                            : 'border-white/40 bg-[#10171f]/90 group-hover/chapter:border-emerald-300/90 group-hover/chapter:shadow-[0_0_24px_rgba(52,211,153,0.48)] group-hover/chapter:scale-110'
                     }`}
                   >
+                    {/* Ring luar ornamen berputar pelan saat di-hover / aktif */}
                     <span
                       aria-hidden="true"
-                      className={`pointer-events-none absolute -inset-1.5 rounded-full border transition-opacity ${
-                        isSelected
-                          ? 'border-emerald-300/55 opacity-100'
-                          : 'border-white/20 opacity-75 group-hover:opacity-100'
+                      className={`pointer-events-none absolute -inset-2 rounded-full border border-dashed transition-all duration-500 ${
+                        isOtw
+                          ? 'border-amber-300/65 opacity-95 journey-ring-spin'
+                          : isHighlighted || isArriving
+                            ? 'border-emerald-300/70 opacity-100 journey-ring-spin'
+                            : 'border-white/25 opacity-60 group-hover/chapter:border-emerald-300/75 group-hover/chapter:opacity-100 journey-ring-hover-spin'
                       }`}
                     />
                     {isOtw ? (
-                      <Lock className="h-4 w-4 text-amber-200" />
+                      <Lock className="h-4 w-4 text-amber-200 transition-transform duration-300 group-hover/chapter:scale-110" />
                     ) : hasSponsor ? (
-                      <Sparkles className="h-4 w-4 text-amber-300" />
+                      <Sparkles className="h-4 w-4 text-amber-300 transition-transform duration-300 group-hover/chapter:scale-110" />
                     ) : (
-                      <span className="text-[11px] tracking-[0.18em] text-white/95">✦✦✦</span>
+                      <span className="text-[11px] tracking-[0.18em] text-white/95 transition-colors duration-300 group-hover/chapter:text-emerald-200">
+                        ✦✦✦
+                      </span>
                     )}
                   </button>
 
-                  {/* Garis vertikal turun ke label */}
+                  {/* Garis vertikal turun ke label — ikut menyala saat chapter di-hover */}
                   <div
                     aria-hidden="true"
-                    className={`h-9 w-px ${
-                      isSelected
-                        ? 'bg-gradient-to-b from-emerald-300 to-emerald-300/30'
-                        : 'bg-gradient-to-b from-white/60 to-white/15'
+                    className={`h-9 w-px transition-all duration-500 ${
+                      isOtw
+                        ? 'bg-gradient-to-b from-amber-300/90 to-amber-300/20'
+                        : isHighlighted
+                          ? 'bg-gradient-to-b from-emerald-300 to-emerald-300/30 shadow-[0_0_8px_rgba(52,211,153,0.5)]'
+                          : 'bg-gradient-to-b from-white/55 to-white/15 group-hover/chapter:from-emerald-300 group-hover/chapter:to-emerald-300/30'
                     }`}
                   />
                   <span
                     aria-hidden="true"
-                    className={`mb-2 h-1.5 w-1.5 rounded-full ${
-                      isSelected ? 'bg-emerald-300 shadow-[0_0_8px_#6ee7b7]' : 'bg-white/80'
+                    className={`mb-2 h-1.5 w-1.5 rounded-full transition-all duration-300 ${
+                      isOtw
+                        ? 'bg-amber-300 shadow-[0_0_10px_#fcd34d]'
+                        : isHighlighted
+                          ? 'bg-emerald-300 shadow-[0_0_10px_#6ee7b7] scale-125'
+                          : 'bg-white/80 group-hover/chapter:bg-emerald-300 group-hover/chapter:shadow-[0_0_8px_#6ee7b7]'
                     }`}
                   />
 
@@ -466,34 +658,46 @@ export default function PerjalananPage({ onNavigate }) {
                   <button
                     type="button"
                     onClick={() => openSeasonModal(season.id, true)}
-                    className="group w-full text-center focus:outline-none cursor-pointer"
+                    className="relative w-full text-center focus:outline-none cursor-pointer"
                   >
-                    <p className="text-xs font-medium tracking-wide text-slate-200/90 drop-shadow">
+                    {/* Watermark Angka Romawi samar ala crest chapter WuWa */}
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 select-none font-roman text-7xl font-bold text-white/[0.045] transition-colors duration-500 group-hover/chapter:text-emerald-300/[0.08]"
+                    >
+                      {season.roman}
+                    </span>
+
+                    <p className="relative text-xs font-medium tracking-wide text-slate-200/90 drop-shadow">
                       {isOtw ? '???' : `${season.label} · ${season.tahun}`}
                     </p>
                     <p
-                      className={`font-mono text-2xl font-bold tracking-tight drop-shadow transition-colors ${
-                        isSelected
-                          ? 'text-emerald-200'
-                          : isOtw
-                            ? 'text-amber-100/95'
-                            : 'text-white group-hover:text-emerald-200'
+                      className={`relative font-mono text-2xl font-bold tracking-tight drop-shadow transition-colors duration-300 ${
+                        isOtw
+                          ? 'text-amber-200'
+                          : isHighlighted
+                            ? 'text-emerald-200'
+                            : 'text-white group-hover/chapter:text-emerald-200'
                       }`}
                     >
                       {isOtw ? 'S8 / ??' : `S${String(season.nomor).padStart(2, '0')}`}
                     </p>
 
                     <div
-                      className={`mt-2.5 overflow-hidden rounded-xl border transition-all duration-300 ${
-                        isSelected
-                          ? 'border-emerald-300/80 shadow-[0_16px_38px_rgba(16,185,129,0.3)] -translate-y-1'
-                          : 'border-white/18 shadow-[0_12px_32px_rgba(0,0,0,0.52)] group-hover:border-emerald-300/60 group-hover:-translate-y-1'
+                      className={`mt-2.5 overflow-hidden rounded-xl border transition-all duration-300 will-change-transform ${
+                        isArriving
+                          ? 'border-emerald-300 shadow-[0_18px_44px_rgba(52,211,153,0.42)] -translate-y-1.5'
+                          : isOtw
+                            ? 'border-amber-300/35 shadow-[0_12px_32px_rgba(0,0,0,0.52)] group-hover/chapter:border-amber-300/80 group-hover/chapter:shadow-[0_18px_42px_rgba(251,191,36,0.28)] group-hover/chapter:-translate-y-1.5'
+                            : isHighlighted
+                              ? 'border-emerald-300/80 shadow-[0_16px_38px_rgba(16,185,129,0.3)] -translate-y-1 group-hover/chapter:-translate-y-1.5'
+                              : 'border-white/18 shadow-[0_12px_32px_rgba(0,0,0,0.52)] group-hover/chapter:border-emerald-300/70 group-hover/chapter:shadow-[0_18px_42px_rgba(16,185,129,0.24)] group-hover/chapter:-translate-y-1.5'
                       }`}
                     >
                       <div className="relative aspect-[16/9.2] w-full overflow-hidden bg-[#0c1118]">
                         {isOtw ? (
                           <div className="relative z-0 flex h-full w-full items-center justify-center bg-gradient-to-br from-[#161c24] via-[#10161e] to-[#0a0f14]">
-                            <div className="flex h-11 w-11 rotate-45 items-center justify-center border border-amber-300/50 bg-amber-400/10 shadow-[0_0_24px_rgba(251,191,36,0.25)]">
+                            <div className="journey-gold-breathe flex h-11 w-11 rotate-45 items-center justify-center border border-amber-300/55 bg-amber-400/10 transition-transform duration-500 group-hover/chapter:scale-110">
                               <Lock className="h-4 w-4 -rotate-45 text-amber-200" />
                             </div>
                           </div>
@@ -505,7 +709,7 @@ export default function PerjalananPage({ onNavigate }) {
                                 alt={`${season.label} ${season.judul}`}
                                 loading="lazy"
                                 draggable={false}
-                                className="block h-full w-full object-cover transition-transform duration-500 will-change-transform group-hover:scale-105"
+                                className="block h-full w-full object-cover transition-transform duration-500 will-change-transform group-hover/chapter:scale-105"
                               />
                             </div>
                             <div className="pointer-events-none absolute -inset-px z-10 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
@@ -526,7 +730,7 @@ export default function PerjalananPage({ onNavigate }) {
                         )}
 
                         {/* Stempel Angka Romawi */}
-                        <div className="pointer-events-none absolute right-2 bottom-2 z-20 flex h-9 w-9 flex-col items-center justify-center rounded-[3px] border border-slate-300/80 bg-[#f8fafc]/95 text-[#0f172a] shadow-md">
+                        <div className="pointer-events-none absolute right-2 bottom-2 z-20 flex h-9 w-9 flex-col items-center justify-center rounded-[3px] border border-slate-300/80 bg-[#f8fafc]/95 text-[#0f172a] shadow-md transition-transform duration-300 group-hover/chapter:scale-105">
                           <span className="font-roman text-sm font-bold leading-none">
                             {season.roman}
                           </span>
@@ -550,12 +754,75 @@ export default function PerjalananPage({ onNavigate }) {
         </div>
       </div>
 
-      {/* Petunjuk Ringkas di Bawah Stage */}
-      <div className="w-full px-4 text-center sm:px-6">
-        <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#0a1016]/65 px-4 py-1.5 font-mono text-[11px] text-slate-300 backdrop-blur-md">
-          Klik &amp; geser pakai mouse untuk menelusuri alur · Klik kartu atau angka Romawi untuk
-          detail lengkap
-        </p>
+      {/* ===================================================================== */}
+      {/* FLOATING DOCK NAVIGASI TENGAH BAWAH + HOVER PREVIEW LABEL             */}
+      {/* ===================================================================== */}
+      <div className="flex w-full flex-col items-center gap-2 px-4 pt-2 sm:px-6">
+        {/* Mini label melayang halus saat hover tombol Romawi di dock */}
+        <div className="h-5 flex items-center justify-center">
+          {dockHoveredSeason && (
+            <span className="modal-content-fade rounded-full border border-white/12 bg-[#0b1117]/80 px-3 py-0.5 font-mono text-[11px] text-slate-200 backdrop-blur-md">
+              <strong className="text-emerald-300">{dockHoveredSeason.label}</strong> ·{' '}
+              {dockHoveredSeason.judul}
+            </span>
+          )}
+        </div>
+
+        <div
+          role="navigation"
+          aria-label="Navigasi Chapter Journey Log"
+          className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/14 bg-[#0b1117]/82 px-2.5 py-2 shadow-[0_14px_38px_rgba(0,0,0,0.48)] backdrop-blur-xl"
+        >
+          <button
+            type="button"
+            onClick={() => scrollTrackBy(-500)}
+            className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] p-2 text-slate-200 transition-colors hover:border-emerald-400/40 hover:bg-white/[0.1] hover:text-white cursor-pointer"
+            aria-label="Geser perjalanan ke kiri"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+
+          <div className="h-5 w-px bg-white/12 mx-0.5 hidden sm:block" />
+
+          <div className="flex flex-wrap items-center justify-center gap-1">
+            {chronologicalSeasons.map((s) => {
+              const isActive = s.id === highlightedSeasonId;
+              const isOtw = s.status === 'otw';
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => handleDockSelectChapter(s.id)}
+                  onMouseEnter={() => setDockHoveredSeason(s)}
+                  onMouseLeave={() => setDockHoveredSeason(null)}
+                  title={`${s.label}: ${s.judul}`}
+                  className={`rounded-lg px-2.5 py-1.5 font-roman text-xs font-bold transition-all duration-200 cursor-pointer ${
+                    isActive
+                      ? isOtw
+                        ? 'bg-amber-500/22 text-amber-200 border border-amber-400/55 shadow-[0_0_14px_rgba(251,191,36,0.28)]'
+                        : 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/55 shadow-[0_0_14px_rgba(52,211,153,0.28)]'
+                      : isOtw
+                        ? 'text-amber-300/85 border border-transparent hover:bg-white/[0.08] hover:text-amber-200'
+                        : 'text-slate-300 border border-transparent hover:bg-white/[0.08] hover:text-white'
+                  }`}
+                >
+                  {s.roman}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="h-5 w-px bg-white/12 mx-0.5 hidden sm:block" />
+
+          <button
+            type="button"
+            onClick={() => scrollTrackBy(500)}
+            className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] p-2 text-slate-200 transition-colors hover:border-emerald-400/40 hover:bg-white/[0.1] hover:text-white cursor-pointer"
+            aria-label="Geser perjalanan ke kanan"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       {/* ===================================================================== */}
@@ -580,7 +847,6 @@ export default function PerjalananPage({ onNavigate }) {
             >
               {/* 1. BANNER HEADER (Fixed height ~220px-240px, full-bleed tanpa padding) */}
               <div className="relative h-[220px] sm:h-[240px] w-full shrink-0 overflow-hidden bg-[#0c121a]">
-                {/* Gambar banner bertransisi fade saat ganti season */}
                 <div
                   key={`banner-img-${activeModalSeason.id}`}
                   className="modal-content-fade absolute inset-0 z-0"
@@ -593,14 +859,14 @@ export default function PerjalananPage({ onNavigate }) {
                     />
                   ) : (
                     <div className="relative flex h-full w-full items-center justify-center bg-gradient-to-br from-[#18212d] via-[#101721] to-[#0a0f16]">
-                      <div className="flex h-16 w-16 rotate-45 items-center justify-center border border-amber-300/40 bg-amber-400/10 shadow-[0_0_32px_rgba(251,191,36,0.2)]">
-                        <Lock className="h-6 w-6 -rotate-45 text-amber-200/85" />
+                      <div className="journey-gold-breathe flex h-16 w-16 rotate-45 items-center justify-center border border-amber-300/50 bg-amber-400/10">
+                        <Lock className="h-6 w-6 -rotate-45 text-amber-200/90" />
                       </div>
                     </div>
                   )}
                 </div>
 
-                {/* Gradasi gelap tetap menempel di atas gambar (z-10, anti bergeser/kepotong!) */}
+                {/* Gradasi gelap menempel kokoh di z-10 */}
                 <div className="pointer-events-none absolute -inset-px z-10 bg-gradient-to-t from-[#0f161f] via-[#0f161f]/65 to-black/25" />
 
                 {/* Info Chapter, Tipe, Judul, Tanggal & Spek di bawah banner */}
@@ -655,7 +921,7 @@ export default function PerjalananPage({ onNavigate }) {
                   </div>
                 </div>
 
-                {/* Tombol Navigasi Floating di Pojok Kanan Atas Banner (Posisi Selalu Tetap!) */}
+                {/* Tombol Navigasi Floating di Pojok Kanan Atas Banner */}
                 <div className="absolute top-3.5 right-3.5 z-30 flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/55 p-1 backdrop-blur-md">
                   <button
                     type="button"
@@ -749,7 +1015,7 @@ export default function PerjalananPage({ onNavigate }) {
                 </div>
               </div>
 
-              {/* 3. FOOTER (Fixed di bawah modal, selalu rapi & konsisten) */}
+              {/* 3. FOOTER (Fixed di bawah modal) */}
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#0b1017]/90 px-5 py-3.5 sm:px-6">
                 <div className="flex flex-wrap items-center gap-2.5">
                   {modalPhotoCount > 0 ? (

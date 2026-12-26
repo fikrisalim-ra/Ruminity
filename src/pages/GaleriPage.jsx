@@ -7,6 +7,7 @@ import {
   Filter,
   Film,
   Image as ImageIcon,
+  Send,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -30,7 +31,7 @@ function getColumnCount() {
   return 1;
 }
 
-export default function GaleriPage({ initialFilter }) {
+export default function GaleriPage({ initialFilter, onNavigate }) {
   const [activeCategory, setActiveCategory] = useState(initialFilter?.kategori || 'Semua');
   const [selectedSeason, setSelectedSeason] = useState(initialFilter?.season || 'Semua');
   const [columnCount, setColumnCount] = useState(getColumnCount);
@@ -209,11 +210,30 @@ export default function GaleriPage({ initialFilter }) {
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-2 self-start rounded-lg border border-purple-400/30 bg-purple-500/12 px-3.5 py-2 text-xs text-purple-200">
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-300" />
-            <span>
-              Hover foto berlabel <strong>Lore</strong> untuk pop-up deskripsi ala Minecraft
-            </span>
+          <div className="flex flex-col items-start gap-2 lg:items-end">
+            <div className="inline-flex items-center gap-2 rounded-lg border border-purple-400/30 bg-purple-500/12 px-3.5 py-2 text-xs text-purple-200">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-300" />
+              <span>
+                Hover foto berlabel <strong>Lore</strong> untuk pop-up deskripsi ala Minecraft
+              </span>
+            </div>
+
+            <div className="inline-flex flex-wrap items-center gap-2 rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-3.5 py-2 text-xs text-slate-200">
+              <Send className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+              <span>
+                Punya screenshot keren atau clip kocak? Kamu bisa banget kirim ke admin buat ikut
+                dipajang di sini!
+              </span>
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('admin')}
+                  className="font-semibold text-emerald-300 underline underline-offset-2 hover:text-emerald-200 transition-colors cursor-pointer"
+                >
+                  Kontak Admin
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </section>

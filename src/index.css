@@ -414,6 +414,90 @@ html {
   overflow: hidden;
 }
 
+/* ============================================================================
+   JOURNEY LOG SPECIAL ANIMATIONS (GPU-accelerated & ringan ala WuWa)
+   ============================================================================ */
+@keyframes journeyEnergyFlow {
+  from {
+    stroke-dashoffset: 370;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes journeyEnergyShimmer {
+  from {
+    stroke-dashoffset: 246;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.journey-energy-flow {
+  animation: journeyEnergyFlow 6.5s linear infinite;
+}
+
+.journey-energy-shimmer {
+  animation: journeyEnergyShimmer 10s linear infinite;
+}
+
+@keyframes journeyRingSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.journey-ring-spin {
+  animation: journeyRingSpin 14s linear infinite;
+}
+
+.group\/chapter:hover .journey-ring-hover-spin {
+  animation: journeyRingSpin 8s linear infinite;
+}
+
+@keyframes journeyGoldBreathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 12px rgba(251, 191, 36, 0.3),
+      0 0 28px rgba(245, 158, 11, 0.16);
+    border-color: rgba(252, 211, 77, 0.6);
+  }
+  50% {
+    box-shadow:
+      0 0 22px rgba(251, 191, 36, 0.72),
+      0 0 46px rgba(245, 158, 11, 0.35);
+    border-color: rgba(254, 240, 138, 0.95);
+  }
+}
+
+.journey-gold-breathe {
+  animation: journeyGoldBreathe 3.2s ease-in-out infinite;
+}
+
+@keyframes journeyStarFloat {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: translateY(0px) scale(0.85);
+  }
+  50% {
+    opacity: 0.85;
+    transform: translateY(-7px) scale(1.15);
+  }
+}
+
+.journey-star-float {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: journeyStarFloat 5.5s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .page-enter,
   .modal-content-fade,
@@ -422,8 +506,14 @@ html {
   .clip-slide-left,
   .lightbox-slide-right,
   .lightbox-slide-left,
-  .grid-fade-in {
-    animation: none;
+  .grid-fade-in,
+  .journey-energy-flow,
+  .journey-energy-shimmer,
+  .journey-ring-spin,
+  .group\/chapter:hover .journey-ring-hover-spin,
+  .journey-gold-breathe,
+  .journey-star-float {
+    animation: none !important;
   }
 
   .accordion-panel {

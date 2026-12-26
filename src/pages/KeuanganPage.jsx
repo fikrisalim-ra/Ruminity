@@ -42,7 +42,7 @@ function getStatusBadge(status, label) {
   }
 }
 
-export default function KeuanganPage({ initialSeasonId }) {
+export default function KeuanganPage({ initialSeasonId, onNavigate }) {
   const [openSeasonId, setOpenSeasonId] = useState(
     initialSeasonId || LAPORAN_KEUANGAN[0]?.id || ''
   );
@@ -185,11 +185,24 @@ export default function KeuanganPage({ initialSeasonId }) {
 
         <div className="glass-card border-emerald-400/30 bg-emerald-950/35 p-4 flex items-start gap-3">
           <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-300 mt-0.5" />
-          <div className="space-y-0.5">
+          <div className="space-y-1">
             <p className="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-300">
-              Info Pembayaran &amp; Privasi
+              Info Pembayaran, Privasi &amp; Koreksi Data
             </p>
             <p className="text-sm text-slate-200">{INFO_SISTEM_DANA.privasiNotice}</p>
+            <p className="text-xs leading-relaxed text-slate-300/90">
+              Nemu nominal yang keliru, nama belum masuk, atau info yang salah? Kamu bisa langsung
+              sampaikan ke admin biar segera kita perbaiki.{' '}
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('admin')}
+                  className="font-semibold text-emerald-300 underline underline-offset-2 hover:text-emerald-200 transition-colors cursor-pointer"
+                >
+                  Lihat Kontak Admin
+                </button>
+              )}
+            </p>
           </div>
         </div>
       </section>
@@ -262,7 +275,28 @@ export default function KeuanganPage({ initialSeasonId }) {
                         Periode: <span className="text-slate-200">{laporan.periode}</span>
                       </p>
                       {laporan.catatanDiskon && (
-                        <p className="font-mono text-xs text-amber-200">{laporan.catatanDiskon}</p>
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <p className="font-mono text-xs text-amber-200">
+                            {laporan.catatanDiskon}
+                          </p>
+                          {laporan.buktiDiskon && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openBuktiModal({
+                                  nama: 'Promo Diskon Skyes Hosting',
+                                  nominal: 15000,
+                                  bukti: laporan.buktiDiskon,
+                                  season: `${laporan.season} · Bukti Promo 10%`,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25 transition-colors cursor-pointer"
+                            >
+                              <Receipt className="h-3 w-3" />
+                              Lihat SS Promo
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
 

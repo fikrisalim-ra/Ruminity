@@ -64,6 +64,7 @@ export const LAPORAN_KEUANGAN = [
     tanggalFaktur: '4 Juli 2026',
     hargaPaket: 135000,
     catatanDiskon: 'Harga normal Rp150.000 · Promo Diskon 10% (-Rp15.000)',
+    buktiDiskon: 'assets/bukti/season-7/adminbaik-s7.png',
     invoices: [
       {
         label: 'Invoice #6790 (Lunas)',

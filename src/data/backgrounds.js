@@ -53,4 +53,5 @@ export const PAGE_BACKGROUNDS = {
   keuangan: 'dark-oak-river',
   percakapan: 'sunlit-river',
   aktivitas: 'sunny-forest',
+  admin: 'forest-river',
 };

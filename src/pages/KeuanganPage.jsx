@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   ChevronDown,
@@ -467,68 +468,70 @@ export default function KeuanganPage({ initialSeasonId }) {
         })}
       </section>
 
-      {/* Modal Bukti Transfer dengan Animasi Fade + Zoom */}
-      {buktiModal && (
-        <div
-          className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md transition-opacity duration-300 ${
-            isBuktiVisible ? 'opacity-100' : 'opacity-0'
-          }`}
-          onClick={closeBuktiModal}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Preview Bukti Transfer"
-        >
+      {/* Modal Bukti Transfer di-portal ke document.body agar selalu tepat di tengah viewport */}
+      {buktiModal &&
+        createPortal(
           <div
-            className={`glass-card-strong w-full max-w-md overflow-hidden transition-all duration-300 ${
-              isBuktiVisible ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
+            className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md transition-opacity duration-300 ${
+              isBuktiVisible ? 'opacity-100' : 'opacity-0'
             }`}
-            onClick={(e) => e.stopPropagation()}
+            onClick={closeBuktiModal}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Preview Bukti Transfer"
           >
-            <div className="flex items-center justify-between border-b border-white/10 bg-black/35 px-4 py-3">
-              <div>
-                <p className="font-mono text-[11px] font-semibold text-emerald-300">
-                  Bukti Transfer
-                </p>
-                <p className="text-sm font-bold text-white">
-                  {buktiModal.nama} ·{' '}
-                  <span className="font-mono text-emerald-300">
-                    {formatRupiah(buktiModal.nominal)}
-                  </span>
-                </p>
+            <div
+              className={`glass-card-strong w-full max-w-md overflow-hidden transition-all duration-300 ${
+                isBuktiVisible ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
+              }`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-white/10 bg-black/35 px-4 py-3">
+                <div>
+                  <p className="font-mono text-[11px] font-semibold text-emerald-300">
+                    Bukti Transfer
+                  </p>
+                  <p className="text-sm font-bold text-white">
+                    {buktiModal.nama} ·{' '}
+                    <span className="font-mono text-emerald-300">
+                      {formatRupiah(buktiModal.nominal)}
+                    </span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeBuktiModal}
+                  className="ui-btn ui-btn-glass p-1.5"
+                  aria-label="Tutup modal bukti"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={closeBuktiModal}
-                className="ui-btn ui-btn-glass p-1.5"
-                aria-label="Tutup modal bukti"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
 
-            <div className="bg-black/55 p-4 flex items-center justify-center">
-              <img
-                src={assetUrl(buktiModal.bukti)}
-                alt={`Bukti transfer ${buktiModal.nama}`}
-                className="max-h-[65vh] w-auto max-w-full rounded-lg border border-white/12 object-contain"
-              />
-            </div>
+              <div className="bg-black/55 p-4 flex items-center justify-center">
+                <img
+                  src={assetUrl(buktiModal.bukti)}
+                  alt={`Bukti transfer ${buktiModal.nama}`}
+                  className="max-h-[65vh] w-auto max-w-full rounded-lg border border-white/12 object-contain"
+                />
+              </div>
 
-            <div className="flex items-center justify-between border-t border-white/10 bg-black/30 px-4 py-2.5 font-mono text-xs text-slate-400">
-              <span>{buktiModal.season}</span>
-              <a
-                href={assetUrl(buktiModal.bukti)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-emerald-300 hover:underline"
-              >
-                Buka Gambar
-                <ExternalLink className="h-3 w-3" />
-              </a>
+              <div className="flex items-center justify-between border-t border-white/10 bg-black/30 px-4 py-2.5 font-mono text-xs text-slate-400">
+                <span>{buktiModal.season}</span>
+                <a
+                  href={assetUrl(buktiModal.bukti)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-emerald-300 hover:underline"
+                >
+                  Buka Gambar
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

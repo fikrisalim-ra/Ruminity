@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 const RARITY_CLASSES = {
   common: 'text-white',
@@ -56,7 +57,7 @@ export default function MinecraftTooltip({ item, position }) {
   const titleColor = RARITY_CLASSES[item.rarity] || RARITY_CLASSES.uncommon;
   const nbtTag = `ruminity:${(item.season || 'arsip').toLowerCase().replace(/\s+/g, '_')}`;
 
-  return (
+  return createPortal(
     <div
       ref={tipRef}
       role="tooltip"
@@ -88,6 +89,7 @@ export default function MinecraftTooltip({ item, position }) {
           <span className="text-slate-500">{item.kategori}</span>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

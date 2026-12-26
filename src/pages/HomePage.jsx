@@ -221,7 +221,7 @@ export default function HomePage({ onNavigate }) {
                       className="group relative block h-full w-full overflow-hidden cursor-pointer focus:outline-none"
                       aria-label={`Putar ${mainVideo.judul}`}
                     >
-                      <div className="absolute inset-0 overflow-hidden">
+                      <div className="absolute inset-0 z-0 overflow-hidden">
                         <img
                           key={mainVideo.id}
                           src={getYouTubeThumbnail(mainVideo.url, 'maxresdefault')}
@@ -231,13 +231,13 @@ export default function HomePage({ onNavigate }) {
                           className="block h-full w-full object-cover transition-transform duration-500 will-change-transform group-hover:scale-[1.03]"
                         />
                       </div>
-                      <div className="pointer-events-none absolute -inset-px bg-gradient-to-t from-[#090d12]/90 via-black/25 to-transparent" />
-                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                      <div className="pointer-events-none absolute -inset-px z-10 bg-gradient-to-t from-[#090d12]/90 via-black/25 to-transparent" />
+                      <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
                         <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/30 bg-emerald-500/90 text-slate-950 shadow-[0_12px_32px_rgba(16,185,129,0.4)] backdrop-blur-sm transition-transform duration-300 group-hover:scale-110">
                           <Play className="h-7 w-7 fill-current ml-0.5" />
                         </span>
                       </div>
-                      <div className="pointer-events-none absolute top-3 left-3 flex items-center gap-2">
+                      <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-2">
                         <span className="rounded-md border border-emerald-400/35 bg-black/70 px-2.5 py-1 font-mono text-xs font-semibold text-emerald-300 backdrop-blur-sm">
                           {mainVideo.season}
                         </span>

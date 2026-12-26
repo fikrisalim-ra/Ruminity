@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Award,
   Calendar,
@@ -339,7 +340,7 @@ export default function PerjalananPage({ onNavigate }) {
             className="relative mx-auto"
             style={{
               width: `${trackWidth}px`,
-              height: '468px',
+              height: '500px',
             }}
           >
             {/* Flowing Luminous Ribbon SVG */}
@@ -491,24 +492,26 @@ export default function PerjalananPage({ onNavigate }) {
                     >
                       <div className="relative aspect-[16/9.2] w-full overflow-hidden bg-[#0c1118]">
                         {isOtw ? (
-                          <div className="relative flex h-full w-full items-center justify-center bg-gradient-to-br from-[#161c24] via-[#10161e] to-[#0a0f14]">
+                          <div className="relative z-0 flex h-full w-full items-center justify-center bg-gradient-to-br from-[#161c24] via-[#10161e] to-[#0a0f14]">
                             <div className="flex h-11 w-11 rotate-45 items-center justify-center border border-amber-300/50 bg-amber-400/10 shadow-[0_0_24px_rgba(251,191,36,0.25)]">
                               <Lock className="h-4 w-4 -rotate-45 text-amber-200" />
                             </div>
                           </div>
                         ) : season.cover ? (
                           <>
-                            <img
-                              src={assetUrl(season.cover)}
-                              alt={`${season.label} ${season.judul}`}
-                              loading="lazy"
-                              draggable={false}
-                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/10" />
+                            <div className="absolute inset-0 z-0 overflow-hidden">
+                              <img
+                                src={assetUrl(season.cover)}
+                                alt={`${season.label} ${season.judul}`}
+                                loading="lazy"
+                                draggable={false}
+                                className="block h-full w-full object-cover transition-transform duration-500 will-change-transform group-hover:scale-105"
+                              />
+                            </div>
+                            <div className="pointer-events-none absolute -inset-px z-10 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
                           </>
                         ) : (
-                          <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-gradient-to-br from-[#1b1525] via-[#121621] to-[#0c1017] px-3">
+                          <div className="relative z-0 flex h-full w-full flex-col items-center justify-center gap-1 bg-gradient-to-br from-[#1b1525] via-[#121621] to-[#0c1017] px-3">
                             <span className="font-mono text-[10px] uppercase tracking-widest text-purple-300/85">
                               {season.tipe}
                             </span>
@@ -517,13 +520,13 @@ export default function PerjalananPage({ onNavigate }) {
                         )}
 
                         {hasSponsor && (
-                          <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded bg-amber-500/90 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-slate-950">
+                          <span className="pointer-events-none absolute top-2 left-2 z-20 inline-flex items-center gap-1 rounded bg-amber-500/90 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-slate-950">
                             ★ Sponsored
                           </span>
                         )}
 
                         {/* Stempel Angka Romawi */}
-                        <div className="absolute right-2 bottom-2 flex h-9 w-9 flex-col items-center justify-center rounded-[3px] border border-slate-300/80 bg-[#f8fafc]/95 text-[#0f172a] shadow-md">
+                        <div className="pointer-events-none absolute right-2 bottom-2 z-20 flex h-9 w-9 flex-col items-center justify-center rounded-[3px] border border-slate-300/80 bg-[#f8fafc]/95 text-[#0f172a] shadow-md">
                           <span className="font-roman text-sm font-bold leading-none">
                             {season.roman}
                           </span>
@@ -556,47 +559,55 @@ export default function PerjalananPage({ onNavigate }) {
       </div>
 
       {/* ===================================================================== */}
-      {/* CINEMATIC FIXED-HEIGHT MODAL (BANNER ATAS + BODY SCROLL + FOOTER FIX) */}
+      {/* CINEMATIC FIXED-HEIGHT MODAL (DI-PORTAL KE document.body)             */}
       {/* ===================================================================== */}
-      {activeModalSeason && (
-        <div
-          className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3 sm:p-6 backdrop-blur-md transition-opacity duration-300 ${
-            isModalVisible ? 'opacity-100' : 'opacity-0'
-          }`}
-          onClick={closeSeasonModal}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="season-modal-title"
-        >
+      {activeModalSeason &&
+        createPortal(
           <div
-            className={`relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0f161f]/96 shadow-[0_28px_72px_rgba(0,0,0,0.75)] backdrop-blur-2xl transition-all duration-300 sm:h-[600px] sm:max-h-[85vh] ${
-              isModalVisible ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
+            className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3 sm:p-6 backdrop-blur-md transition-opacity duration-300 ${
+              isModalVisible ? 'opacity-100' : 'opacity-0'
             }`}
-            onClick={(e) => e.stopPropagation()}
+            onClick={closeSeasonModal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="season-modal-title"
           >
-            {/* 1. BANNER HEADER (Fixed height ~220px-240px, full-bleed tanpa padding) */}
-            <div className="relative h-[220px] sm:h-[240px] w-full shrink-0 overflow-hidden bg-[#0c121a]">
-              {/* Layer gambar banner bertransisi fade saat ganti season */}
-              <div key={`banner-${activeModalSeason.id}`} className="modal-content-fade h-full w-full">
-                {activeModalSeason.cover ? (
-                  <img
-                    src={assetUrl(activeModalSeason.cover)}
-                    alt={`Banner ${activeModalSeason.label} ${activeModalSeason.judul}`}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="relative flex h-full w-full items-center justify-center bg-gradient-to-br from-[#18212d] via-[#101721] to-[#0a0f16]">
-                    <div className="flex h-16 w-16 rotate-45 items-center justify-center border border-amber-300/40 bg-amber-400/10 shadow-[0_0_32px_rgba(251,191,36,0.2)]">
-                      <Lock className="h-6 w-6 -rotate-45 text-amber-200/85" />
+            <div
+              className={`relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0f161f]/96 shadow-[0_28px_72px_rgba(0,0,0,0.75)] backdrop-blur-2xl transition-all duration-300 sm:h-[600px] sm:max-h-[85vh] ${
+                isModalVisible ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
+              }`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* 1. BANNER HEADER (Fixed height ~220px-240px, full-bleed tanpa padding) */}
+              <div className="relative h-[220px] sm:h-[240px] w-full shrink-0 overflow-hidden bg-[#0c121a]">
+                {/* Gambar banner bertransisi fade saat ganti season */}
+                <div
+                  key={`banner-img-${activeModalSeason.id}`}
+                  className="modal-content-fade absolute inset-0 z-0"
+                >
+                  {activeModalSeason.cover ? (
+                    <img
+                      src={assetUrl(activeModalSeason.cover)}
+                      alt={`Banner ${activeModalSeason.label} ${activeModalSeason.judul}`}
+                      className="block h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="relative flex h-full w-full items-center justify-center bg-gradient-to-br from-[#18212d] via-[#101721] to-[#0a0f16]">
+                      <div className="flex h-16 w-16 rotate-45 items-center justify-center border border-amber-300/40 bg-amber-400/10 shadow-[0_0_32px_rgba(251,191,36,0.2)]">
+                        <Lock className="h-6 w-6 -rotate-45 text-amber-200/85" />
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
 
-                {/* Gradasi gelap dari bawah ke atas agar teks terbaca tajam */}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0f161f] via-[#0f161f]/65 to-black/25" />
+                {/* Gradasi gelap tetap menempel di atas gambar (z-10, anti bergeser/kepotong!) */}
+                <div className="pointer-events-none absolute -inset-px z-10 bg-gradient-to-t from-[#0f161f] via-[#0f161f]/65 to-black/25" />
 
                 {/* Info Chapter, Tipe, Judul, Tanggal & Spek di bawah banner */}
-                <div className="absolute inset-x-0 bottom-0 z-10 p-5 sm:p-6 space-y-2">
+                <div
+                  key={`banner-meta-${activeModalSeason.id}`}
+                  className="modal-content-fade absolute inset-x-0 bottom-0 z-20 p-5 sm:p-6 space-y-2"
+                >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center rounded-md border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-200 backdrop-blur-sm">
                       CHAPTER {activeModalSeason.roman} · {activeModalSeason.label.toUpperCase()}
@@ -643,154 +654,154 @@ export default function PerjalananPage({ onNavigate }) {
                     </span>
                   </div>
                 </div>
-              </div>
 
-              {/* Tombol Navigasi Floating di Pojok Kanan Atas Banner (Posisi Selalu Tetap!) */}
-              <div className="absolute top-3.5 right-3.5 z-20 flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/55 p-1 backdrop-blur-md">
-                <button
-                  type="button"
-                  disabled={activeModalIndex <= 0}
-                  onClick={() => stepModalSeason(-1)}
-                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/15 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-                  aria-label="Season sebelumnya"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                  <span>Prev</span>
-                </button>
-                <div className="h-4 w-px bg-white/15" />
-                <button
-                  type="button"
-                  disabled={activeModalIndex >= chronologicalSeasons.length - 1}
-                  onClick={() => stepModalSeason(1)}
-                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/15 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-                  aria-label="Season berikutnya"
-                >
-                  <span>Next</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-                <div className="h-4 w-px bg-white/15" />
-                <button
-                  type="button"
-                  onClick={closeSeasonModal}
-                  className="inline-flex items-center justify-center rounded-lg p-1.5 text-slate-200 transition-colors hover:bg-white/15 hover:text-white cursor-pointer"
-                  aria-label="Tutup modal detail season"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* 2. BODY KONTEN (Flex-1, scrollable hanya di area tengah) */}
-            <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
-              <div key={`body-${activeModalSeason.id}`} className="modal-content-fade space-y-5">
-                <div className="space-y-2">
-                  <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-300/90">
-                    Catatan &amp; Lore
-                  </p>
-                  <p className="text-sm leading-relaxed text-slate-200 sm:text-[15px]">
-                    {activeModalSeason.lore}
-                  </p>
+                {/* Tombol Navigasi Floating di Pojok Kanan Atas Banner (Posisi Selalu Tetap!) */}
+                <div className="absolute top-3.5 right-3.5 z-30 flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/55 p-1 backdrop-blur-md">
+                  <button
+                    type="button"
+                    disabled={activeModalIndex <= 0}
+                    onClick={() => stepModalSeason(-1)}
+                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/15 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                    aria-label="Season sebelumnya"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span>Prev</span>
+                  </button>
+                  <div className="h-4 w-px bg-white/15" />
+                  <button
+                    type="button"
+                    disabled={activeModalIndex >= chronologicalSeasons.length - 1}
+                    onClick={() => stepModalSeason(1)}
+                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/15 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                    aria-label="Season berikutnya"
+                  >
+                    <span>Next</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                  <div className="h-4 w-px bg-white/15" />
+                  <button
+                    type="button"
+                    onClick={closeSeasonModal}
+                    className="inline-flex items-center justify-center rounded-lg p-1.5 text-slate-200 transition-colors hover:bg-white/15 hover:text-white cursor-pointer"
+                    aria-label="Tutup modal detail season"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
+              </div>
 
-                {activeModalSeason.highlights?.length > 0 && (
+              {/* 2. BODY KONTEN (Flex-1, scrollable hanya di area tengah) */}
+              <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+                <div key={`body-${activeModalSeason.id}`} className="modal-content-fade space-y-5">
                   <div className="space-y-2">
-                    <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      Highlight Season
+                    <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-300/90">
+                      Catatan &amp; Lore
                     </p>
-                    <ul className="space-y-2 text-sm text-slate-300">
-                      {activeModalSeason.highlights.map((hl) => (
-                        <li
-                          key={hl}
-                          className="flex items-start gap-2.5 rounded-lg border border-white/8 bg-white/[0.03] px-3.5 py-2.5"
-                        >
-                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
-                          <span>{hl}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <p className="text-sm leading-relaxed text-slate-200 sm:text-[15px]">
+                      {activeModalSeason.lore}
+                    </p>
                   </div>
-                )}
 
-                {activeModalSeason.sponsor && (
-                  <div className="glass-inset border-amber-400/30 p-4">
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                      {activeModalSeason.sponsor.banner && (
-                        <img
-                          src={assetUrl(activeModalSeason.sponsor.banner)}
-                          alt={`Kolaborasi ${activeModalSeason.sponsor.nama}`}
-                          className="h-24 w-full sm:w-44 shrink-0 rounded-lg border border-amber-400/25 object-cover"
-                        />
-                      )}
-                      <div className="space-y-1">
-                        <p className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-300">
-                          ★ {activeModalSeason.sponsor.keterangan}
-                        </p>
-                        <p className="text-base font-bold text-white">
-                          {activeModalSeason.sponsor.nama}
-                        </p>
-                        <p className="text-sm leading-relaxed text-slate-300">
-                          Terima kasih untuk {activeModalSeason.sponsor.nama} yang sudah menjadi
-                          sponsor pertama sepanjang perjalanan Ruminity!
-                        </p>
+                  {activeModalSeason.highlights?.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Highlight Season
+                      </p>
+                      <ul className="space-y-2 text-sm text-slate-300">
+                        {activeModalSeason.highlights.map((hl) => (
+                          <li
+                            key={hl}
+                            className="flex items-start gap-2.5 rounded-lg border border-white/8 bg-white/[0.03] px-3.5 py-2.5"
+                          >
+                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                            <span>{hl}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {activeModalSeason.sponsor && (
+                    <div className="glass-inset border-amber-400/30 p-4">
+                      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                        {activeModalSeason.sponsor.banner && (
+                          <img
+                            src={assetUrl(activeModalSeason.sponsor.banner)}
+                            alt={`Kolaborasi ${activeModalSeason.sponsor.nama}`}
+                            className="h-24 w-full sm:w-44 shrink-0 rounded-lg border border-amber-400/25 object-cover"
+                          />
+                        )}
+                        <div className="space-y-1">
+                          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-300">
+                            ★ {activeModalSeason.sponsor.keterangan}
+                          </p>
+                          <p className="text-base font-bold text-white">
+                            {activeModalSeason.sponsor.nama}
+                          </p>
+                          <p className="text-sm leading-relaxed text-slate-300">
+                            Terima kasih untuk {activeModalSeason.sponsor.nama} yang sudah menjadi
+                            sponsor pertama sepanjang perjalanan Ruminity!
+                          </p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
-            </div>
 
-            {/* 3. FOOTER (Fixed di bawah modal, selalu rapi & konsisten) */}
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#0b1017]/90 px-5 py-3.5 sm:px-6">
-              <div className="flex flex-wrap items-center gap-2.5">
-                {modalPhotoCount > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const filter = activeModalSeason.galeriFilter;
-                      setModalSeasonId(null);
-                      setIsModalVisible(false);
-                      onNavigate('galeri', { kategori: 'Semua', season: filter });
-                    }}
-                    className="ui-btn ui-btn-emerald px-4 py-2 text-xs"
-                  >
-                    <ImageIcon className="h-3.5 w-3.5" />
-                    <span>
-                      Lihat {modalPhotoCount} Foto {activeModalSeason.label}
+              {/* 3. FOOTER (Fixed di bawah modal, selalu rapi & konsisten) */}
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#0b1017]/90 px-5 py-3.5 sm:px-6">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {modalPhotoCount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const filter = activeModalSeason.galeriFilter;
+                        setModalSeasonId(null);
+                        setIsModalVisible(false);
+                        onNavigate('galeri', { kategori: 'Semua', season: filter });
+                      }}
+                      className="ui-btn ui-btn-emerald px-4 py-2 text-xs"
+                    >
+                      <ImageIcon className="h-3.5 w-3.5" />
+                      <span>
+                        Lihat {modalPhotoCount} Foto {activeModalSeason.label}
+                      </span>
+                    </button>
+                  ) : (
+                    <span className="font-mono text-xs text-slate-500">
+                      {activeModalSeason.status === 'otw'
+                        ? 'Arsip akan tersedia saat season dimulai'
+                        : 'Belum ada arsip foto di galeri'}
                     </span>
-                  </button>
-                ) : (
-                  <span className="font-mono text-xs text-slate-500">
-                    {activeModalSeason.status === 'otw'
-                      ? 'Arsip akan tersedia saat season dimulai'
-                      : 'Belum ada arsip foto di galeri'}
-                  </span>
-                )}
+                  )}
 
-                {modalHasKeuangan && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const seasonId = activeModalSeason.id;
-                      setModalSeasonId(null);
-                      setIsModalVisible(false);
-                      onNavigate('keuangan', { seasonId });
-                    }}
-                    className="ui-btn ui-btn-glass px-4 py-2 text-xs"
-                  >
-                    <Receipt className="h-3.5 w-3.5 text-amber-300" />
-                    <span>Laporan Keuangan</span>
-                  </button>
-                )}
+                  {modalHasKeuangan && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const seasonId = activeModalSeason.id;
+                        setModalSeasonId(null);
+                        setIsModalVisible(false);
+                        onNavigate('keuangan', { seasonId });
+                      }}
+                      className="ui-btn ui-btn-glass px-4 py-2 text-xs"
+                    >
+                      <Receipt className="h-3.5 w-3.5 text-amber-300" />
+                      <span>Laporan Keuangan</span>
+                    </button>
+                  )}
+                </div>
+
+                <span className="font-mono text-xs text-slate-500">
+                  {String(activeModalIndex + 1).padStart(2, '0')} /{' '}
+                  {String(chronologicalSeasons.length).padStart(2, '0')}
+                </span>
               </div>
-
-              <span className="font-mono text-xs text-slate-500">
-                {String(activeModalIndex + 1).padStart(2, '0')} /{' '}
-                {String(chronologicalSeasons.length).padStart(2, '0')}
-              </span>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

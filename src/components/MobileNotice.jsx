@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Monitor, X } from 'lucide-react';
 
 const STORAGE_KEY = 'ruminity_mobile_notice_dismissed';
@@ -41,7 +42,7 @@ export default function MobileNotice() {
 
   if (!shouldRender) return null;
 
-  return (
+  return createPortal(
     <div
       className={`fixed inset-0 z-[110] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm transition-opacity duration-300 md:hidden ${
         isVisible ? 'opacity-100' : 'opacity-0'
@@ -89,6 +90,7 @@ export default function MobileNotice() {
           Oke, Lanjut di HP
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

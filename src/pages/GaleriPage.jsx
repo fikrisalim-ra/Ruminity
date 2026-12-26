@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -356,12 +357,12 @@ export default function GaleriPage({ initialFilter }) {
                               src={assetUrl(item.src)}
                               alt={item.caption || `${item.kategori} ${item.season}`}
                               loading="lazy"
-                              className="block h-auto w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                              className="relative z-0 block h-auto w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                             />
 
-                            <div className="pointer-events-none absolute -inset-x-px -bottom-px h-16 bg-gradient-to-t from-black/78 via-black/25 to-transparent opacity-85 group-hover:opacity-100 transition-opacity" />
+                            <div className="pointer-events-none absolute -inset-x-px -bottom-px z-10 h-16 bg-gradient-to-t from-black/78 via-black/25 to-transparent opacity-85 group-hover:opacity-100 transition-opacity" />
 
-                            <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5">
+                            <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 flex flex-wrap items-center gap-1.5">
                               <span className="rounded-md border border-white/15 bg-black/70 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-300 backdrop-blur-sm">
                                 {item.season}
                               </span>
@@ -371,14 +372,14 @@ export default function GaleriPage({ initialFilter }) {
                             </div>
 
                             {hasLore && (
-                              <div className="pointer-events-none absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-md border border-purple-400/45 bg-[#140522]/85 px-2 py-0.5 font-mono text-[10px] font-semibold text-purple-200 backdrop-blur-sm">
+                              <div className="pointer-events-none absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1 rounded-md border border-purple-400/45 bg-[#140522]/85 px-2 py-0.5 font-mono text-[10px] font-semibold text-purple-200 backdrop-blur-sm">
                                 <EnchantedBookIcon className="h-3.5 w-3.5" />
                                 <span>Lore</span>
                               </div>
                             )}
 
                             {item.caption?.trim() && (
-                              <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 px-3 py-2 text-xs font-semibold text-white truncate">
+                              <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3 py-2 text-xs font-semibold text-white truncate">
                                 {item.caption}
                               </figcaption>
                             )}
@@ -397,123 +398,125 @@ export default function GaleriPage({ initialFilter }) {
       {/* Minecraft Hover Tooltip (muncul hanya jika foto punya deskripsi/caption) */}
       <MinecraftTooltip item={hoveredItem} position={cursorPos} />
 
-      {/* Lightbox Modal Fullscreen dengan Animasi Fade + Zoom & Directional Slide */}
-      {activePhoto && (
-        <div
-          className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/88 p-3 sm:p-6 backdrop-blur-md transition-opacity duration-300 ${
-            isLightboxVisible ? 'opacity-100' : 'opacity-0'
-          }`}
-          onClick={closeLightbox}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Preview Foto Fullscreen"
-        >
+      {/* Lightbox Modal Fullscreen di-portal ke document.body agar selalu tepat di tengah viewport */}
+      {activePhoto &&
+        createPortal(
           <div
-            className={`glass-card-strong relative flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden transition-all duration-300 ${
-              isLightboxVisible ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
+            className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/88 p-3 sm:p-6 backdrop-blur-md transition-opacity duration-300 ${
+              isLightboxVisible ? 'opacity-100' : 'opacity-0'
             }`}
-            onClick={(e) => e.stopPropagation()}
+            onClick={closeLightbox}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Preview Foto Fullscreen"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-black/35 px-4 py-3">
-              <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-                <span className="rounded-md border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-300">
-                  {activePhoto.season}
-                </span>
-                <span className="rounded-md border border-white/12 bg-white/[0.06] px-2 py-0.5 text-slate-200">
-                  {activePhoto.kategori}
-                </span>
-                <span className="text-slate-400">
-                  {lightboxIndex + 1} / {filteredPhotos.length}
-                </span>
-              </div>
+            <div
+              className={`glass-card-strong relative flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden transition-all duration-300 ${
+                isLightboxVisible ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
+              }`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-black/35 px-4 py-3">
+                <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+                  <span className="rounded-md border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-300">
+                    {activePhoto.season}
+                  </span>
+                  <span className="rounded-md border border-white/12 bg-white/[0.06] px-2 py-0.5 text-slate-200">
+                    {activePhoto.kategori}
+                  </span>
+                  <span className="text-slate-400">
+                    {lightboxIndex + 1} / {filteredPhotos.length}
+                  </span>
+                </div>
 
-              <div className="flex items-center gap-2">
-                <a
-                  href={assetUrl(activePhoto.src)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ui-btn ui-btn-glass px-2.5 py-1.5 text-xs"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Buka Asli</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={closeLightbox}
-                  className="ui-btn ui-btn-glass p-1.5"
-                  aria-label="Tutup lightbox"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-black/60 p-2 sm:p-4">
-              <img
-                key={activePhoto.id}
-                src={assetUrl(activePhoto.src)}
-                alt={activePhoto.caption || `${activePhoto.kategori} ${activePhoto.season}`}
-                className={`max-h-[68vh] w-auto max-w-full rounded-lg object-contain ${
-                  lightboxDir === 'right'
-                    ? 'lightbox-slide-right'
-                    : lightboxDir === 'left'
-                      ? 'lightbox-slide-left'
-                      : 'modal-content-fade'
-                }`}
-              />
-
-              {filteredPhotos.length > 1 && (
-                <>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={assetUrl(activePhoto.src)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ui-btn ui-btn-glass px-2.5 py-1.5 text-xs"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Buka Asli</span>
+                  </a>
                   <button
                     type="button"
-                    onClick={() => stepLightbox(-1)}
-                    className="ui-btn ui-btn-glass absolute left-3 top-1/2 -translate-y-1/2 p-2.5 bg-black/55"
-                    aria-label="Foto sebelumnya"
+                    onClick={closeLightbox}
+                    className="ui-btn ui-btn-glass p-1.5"
+                    aria-label="Tutup lightbox"
                   >
-                    <ChevronLeft className="h-5 w-5" />
+                    <X className="h-4 w-4" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => stepLightbox(1)}
-                    className="ui-btn ui-btn-glass absolute right-3 top-1/2 -translate-y-1/2 p-2.5 bg-black/55"
-                    aria-label="Foto berikutnya"
-                  >
-                    <ChevronRight className="h-5 w-5" />
-                  </button>
-                </>
-              )}
-            </div>
-
-            {(activePhoto.caption?.trim() ||
-              activePhoto.deskripsi?.trim() ||
-              activePhoto.builder?.trim()) && (
-              <div className="border-t-2 border-purple-500/45 bg-[#100010]/95 px-4 py-3.5 sm:px-5">
-                <div className="space-y-1">
-                  {activePhoto.caption?.trim() && (
-                    <p
-                      className={`font-mono text-sm font-bold ${
-                        RARITY_LIGHTBOX_COLOR[activePhoto.rarity] || RARITY_LIGHTBOX_COLOR.uncommon
-                      }`}
-                    >
-                      {activePhoto.caption}
-                    </p>
-                  )}
-                  {activePhoto.deskripsi?.trim() && (
-                    <p className="text-sm leading-relaxed text-[#d4bfff] whitespace-pre-line">
-                      {activePhoto.deskripsi}
-                    </p>
-                  )}
-                  {activePhoto.builder?.trim() && (
-                    <p className="font-mono text-xs text-emerald-300">
-                      By: <span className="text-white">{activePhoto.builder}</span>
-                    </p>
-                  )}
                 </div>
               </div>
-            )}
-          </div>
-        </div>
-      )}
+
+              <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-black/60 p-2 sm:p-4">
+                <img
+                  key={activePhoto.id}
+                  src={assetUrl(activePhoto.src)}
+                  alt={activePhoto.caption || `${activePhoto.kategori} ${activePhoto.season}`}
+                  className={`max-h-[68vh] w-auto max-w-full rounded-lg object-contain ${
+                    lightboxDir === 'right'
+                      ? 'lightbox-slide-right'
+                      : lightboxDir === 'left'
+                        ? 'lightbox-slide-left'
+                        : 'modal-content-fade'
+                  }`}
+                />
+
+                {filteredPhotos.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => stepLightbox(-1)}
+                      className="ui-btn ui-btn-glass absolute left-3 top-1/2 -translate-y-1/2 p-2.5 bg-black/55"
+                      aria-label="Foto sebelumnya"
+                    >
+                      <ChevronLeft className="h-5 w-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => stepLightbox(1)}
+                      className="ui-btn ui-btn-glass absolute right-3 top-1/2 -translate-y-1/2 p-2.5 bg-black/55"
+                      aria-label="Foto berikutnya"
+                    >
+                      <ChevronRight className="h-5 w-5" />
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {(activePhoto.caption?.trim() ||
+                activePhoto.deskripsi?.trim() ||
+                activePhoto.builder?.trim()) && (
+                <div className="border-t-2 border-purple-500/45 bg-[#100010]/95 px-4 py-3.5 sm:px-5">
+                  <div className="space-y-1">
+                    {activePhoto.caption?.trim() && (
+                      <p
+                        className={`font-mono text-sm font-bold ${
+                          RARITY_LIGHTBOX_COLOR[activePhoto.rarity] || RARITY_LIGHTBOX_COLOR.uncommon
+                        }`}
+                      >
+                        {activePhoto.caption}
+                      </p>
+                    )}
+                    {activePhoto.deskripsi?.trim() && (
+                      <p className="text-sm leading-relaxed text-[#d4bfff] whitespace-pre-line">
+                        {activePhoto.deskripsi}
+                      </p>
+                    )}
+                    {activePhoto.builder?.trim() && (
+                      <p className="font-mono text-xs text-emerald-300">
+                        By: <span className="text-white">{activePhoto.builder}</span>
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

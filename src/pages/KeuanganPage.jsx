@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { INFO_SISTEM_DANA, LAPORAN_KEUANGAN } from '../data/keuangan';
 import { assetUrl, formatRupiah, hitungKeuangan } from '../utils/helpers';
+import { lockBodyScroll, unlockBodyScroll } from '../utils/scrollLock';
 
 function getStatusBadge(status, label) {
   switch (status) {
@@ -49,6 +50,8 @@ export default function KeuanganPage({ initialSeasonId, onNavigate }) {
   const [buktiModal, setBuktiModal] = useState(null);
   const [isBuktiVisible, setIsBuktiVisible] = useState(false);
   const buktiCloseTimerRef = useRef(null);
+  const buktiRaf1Ref = useRef(null);
+  const buktiRaf2Ref = useRef(null);
 
   useEffect(() => {
     setOpenSeasonId(initialSeasonId || LAPORAN_KEUANGAN[0]?.id || '');
@@ -57,6 +60,8 @@ export default function KeuanganPage({ initialSeasonId, onNavigate }) {
   useEffect(() => {
     return () => {
       if (buktiCloseTimerRef.current) clearTimeout(buktiCloseTimerRef.current);
+      if (buktiRaf1Ref.current) cancelAnimationFrame(buktiRaf1Ref.current);
+      if (buktiRaf2Ref.current) cancelAnimationFrame(buktiRaf2Ref.current);
     };
   }, []);
 
@@ -65,8 +70,15 @@ export default function KeuanganPage({ initialSeasonId, onNavigate }) {
       clearTimeout(buktiCloseTimerRef.current);
       buktiCloseTimerRef.current = null;
     }
+    if (buktiRaf1Ref.current) cancelAnimationFrame(buktiRaf1Ref.current);
+    if (buktiRaf2Ref.current) cancelAnimationFrame(buktiRaf2Ref.current);
     setBuktiModal(data);
-    requestAnimationFrame(() => setIsBuktiVisible(true));
+    setIsBuktiVisible(false);
+    buktiRaf1Ref.current = requestAnimationFrame(() => {
+      buktiRaf2Ref.current = requestAnimationFrame(() => {
+        setIsBuktiVisible(true);
+      });
+    });
   }, []);
 
   const closeBuktiModal = useCallback(() => {
@@ -80,13 +92,13 @@ export default function KeuanganPage({ initialSeasonId, onNavigate }) {
 
   useEffect(() => {
     if (!buktiModal) return undefined;
+    lockBodyScroll();
     const onKeyDown = (e) => {
       if (e.key === 'Escape') closeBuktiModal();
     };
-    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = '';
+      unlockBodyScroll();
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [buktiModal, closeBuktiModal]);

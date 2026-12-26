@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ChevronLeft,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { GALERI_ITEMS, GALERI_KATEGORI } from '../data/galeri';
 import { assetUrl } from '../utils/helpers';
+import { lockBodyScroll, unlockBodyScroll } from '../utils/scrollLock';
 import { EnchantedBookIcon } from '../components/MinecraftIcons';
 import MinecraftTooltip from '../components/MinecraftTooltip';
 import ClipCarousel from '../components/ClipCarousel';
@@ -31,6 +32,104 @@ function getColumnCount() {
   return 1;
 }
 
+/**
+ * Kartu foto Masonry dengan dark skeleton shimmer sementara (anti-CLS)
+ * dan transisi fade-in halus saat gambar selesai dimuat.
+ */
+const GalleryPhotoCard = memo(function GalleryPhotoCard({
+  item,
+  onOpen,
+  onHover,
+  onMove,
+  onLeave,
+}) {
+  const imgRef = useRef(null);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const hasLore = Boolean(item.deskripsi?.trim() || item.caption?.trim());
+
+  // Jika gambar sudah ada di cache browser, langsung tampil tanpa kilas skeleton
+  useLayoutEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setIsLoaded(true);
+    }
+  }, [item.src]);
+
+  return (
+    <figure
+      className="group relative overflow-hidden rounded-xl border border-white/12 bg-[#0d1319]/80 shadow-[0_10px_28px_rgba(0,0,0,0.35)] transition-all duration-300 hover:border-emerald-400/50 hover:shadow-[0_14px_34px_rgba(16,185,129,0.16)]"
+      onMouseEnter={(e) => onHover(item, e)}
+      onMouseMove={onMove}
+      onMouseLeave={onLeave}
+    >
+      <button
+        type="button"
+        onClick={() => {
+          onLeave();
+          onOpen(item.id);
+        }}
+        className="block w-full text-left cursor-zoom-in focus:outline-none"
+        aria-label={item.caption || `Buka foto ${item.kategori} ${item.season}`}
+      >
+        <div
+          className={`relative overflow-hidden bg-[#0c1218] ${
+            isLoaded ? '' : 'aspect-video min-h-[200px]'
+          }`}
+        >
+          {/* Skeleton shimmer gelap sementara gambar masih loading */}
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-0 z-[5] transition-opacity duration-300 ${
+              isLoaded ? 'opacity-0' : 'opacity-100 skeleton-shimmer'
+            }`}
+          />
+
+          <img
+            ref={imgRef}
+            src={assetUrl(item.src)}
+            alt={item.caption || `${item.kategori} ${item.season}`}
+            loading="lazy"
+            decoding="async"
+            onLoad={() => setIsLoaded(true)}
+            onError={() => setIsLoaded(true)}
+            className={`relative z-0 block h-auto w-full object-cover transition-[opacity,transform] duration-300 ease-out group-hover:scale-[1.03] ${
+              isLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+
+          <div
+            className={`pointer-events-none absolute -inset-x-px -bottom-px z-10 h-16 bg-gradient-to-t from-black/78 via-black/25 to-transparent transition-opacity duration-300 ${
+              isLoaded ? 'opacity-85 group-hover:opacity-100' : 'opacity-0'
+            }`}
+          />
+
+          <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 flex flex-wrap items-center gap-1.5">
+            <span className="rounded-md border border-white/15 bg-black/70 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-300 backdrop-blur-sm">
+              {item.season}
+            </span>
+            <span className="rounded-md bg-black/60 px-2 py-0.5 font-mono text-[10px] text-slate-200 backdrop-blur-sm">
+              {item.kategori}
+            </span>
+          </div>
+
+          {hasLore && (
+            <div className="pointer-events-none absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1 rounded-md border border-purple-400/45 bg-[#140522]/85 px-2 py-0.5 font-mono text-[10px] font-semibold text-purple-200 backdrop-blur-sm">
+              <EnchantedBookIcon className="h-3.5 w-3.5" />
+              <span>Lore</span>
+            </div>
+          )}
+
+          {item.caption?.trim() && (
+            <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3 py-2 text-xs font-semibold text-white truncate">
+              {item.caption}
+            </figcaption>
+          )}
+        </div>
+      </button>
+    </figure>
+  );
+});
+
 export default function GaleriPage({ initialFilter, onNavigate }) {
   const [activeCategory, setActiveCategory] = useState(initialFilter?.kategori || 'Semua');
   const [selectedSeason, setSelectedSeason] = useState(initialFilter?.season || 'Semua');
@@ -39,9 +138,12 @@ export default function GaleriPage({ initialFilter, onNavigate }) {
   const [isLightboxVisible, setIsLightboxVisible] = useState(false);
   const [lightboxDir, setLightboxDir] = useState('none');
   const lightboxCloseTimerRef = useRef(null);
+  const lightboxRaf1Ref = useRef(null);
+  const lightboxRaf2Ref = useRef(null);
 
   const [hoveredItem, setHoveredItem] = useState(null);
   const [cursorPos, setCursorPos] = useState(null);
+  const isHoveringRef = useRef(false);
 
   useEffect(() => {
     const handleResize = () => setColumnCount(getColumnCount());
@@ -52,8 +154,16 @@ export default function GaleriPage({ initialFilter, onNavigate }) {
   useEffect(() => {
     return () => {
       if (lightboxCloseTimerRef.current) clearTimeout(lightboxCloseTimerRef.current);
+      if (lightboxRaf1Ref.current) cancelAnimationFrame(lightboxRaf1Ref.current);
+      if (lightboxRaf2Ref.current) cancelAnimationFrame(lightboxRaf2Ref.current);
     };
   }, []);
+
+  useEffect(() => {
+    isHoveringRef.current = false;
+    setHoveredItem(null);
+    setCursorPos(null);
+  }, [activeCategory, selectedSeason]);
 
   useEffect(() => {
     if (!initialFilter) {
@@ -134,9 +244,16 @@ export default function GaleriPage({ initialFilter, onNavigate }) {
       clearTimeout(lightboxCloseTimerRef.current);
       lightboxCloseTimerRef.current = null;
     }
+    if (lightboxRaf1Ref.current) cancelAnimationFrame(lightboxRaf1Ref.current);
+    if (lightboxRaf2Ref.current) cancelAnimationFrame(lightboxRaf2Ref.current);
     setLightboxDir('none');
     setLightboxId(photoId);
-    requestAnimationFrame(() => setIsLightboxVisible(true));
+    setIsLightboxVisible(false);
+    lightboxRaf1Ref.current = requestAnimationFrame(() => {
+      lightboxRaf2Ref.current = requestAnimationFrame(() => {
+        setIsLightboxVisible(true);
+      });
+    });
   }, []);
 
   const closeLightbox = useCallback(() => {
@@ -160,37 +277,40 @@ export default function GaleriPage({ initialFilter, onNavigate }) {
 
   useEffect(() => {
     if (!activePhoto) return undefined;
+    lockBodyScroll();
     const onKeyDown = (e) => {
       if (e.key === 'Escape') closeLightbox();
       if (e.key === 'ArrowRight') stepLightbox(1);
       if (e.key === 'ArrowLeft') stepLightbox(-1);
     };
-    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = '';
+      unlockBodyScroll();
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [activePhoto, closeLightbox, stepLightbox]);
 
-  const handleHoverItem = (item, e) => {
+  const handleHoverItem = useCallback((item, e) => {
     if (!item?.deskripsi?.trim() && !item?.caption?.trim()) {
+      isHoveringRef.current = false;
       setHoveredItem(null);
       return;
     }
+    isHoveringRef.current = true;
     setHoveredItem(item);
     setCursorPos({ x: e.clientX, y: e.clientY });
-  };
+  }, []);
 
-  const handleMoveTooltip = (e) => {
-    if (!hoveredItem) return;
+  const handleMoveTooltip = useCallback((e) => {
+    if (!isHoveringRef.current) return;
     setCursorPos({ x: e.clientX, y: e.clientY });
-  };
+  }, []);
 
-  const handleLeaveItem = () => {
+  const handleLeaveItem = useCallback(() => {
+    isHoveringRef.current = false;
     setHoveredItem(null);
     setCursorPos(null);
-  };
+  }, []);
 
   return (
     <div className="w-full space-y-7 px-4 py-6 sm:px-6 sm:py-8 lg:px-12">
@@ -353,61 +473,16 @@ export default function GaleriPage({ initialFilter, onNavigate }) {
             >
               {masonryColumns.map((colItems, colIdx) => (
                 <div key={`col-${colIdx}`} className="flex min-w-0 flex-col gap-4">
-                  {colItems.map((item) => {
-                    const hasLore = Boolean(item.deskripsi?.trim() || item.caption?.trim());
-                    return (
-                      <figure
-                        key={item.id}
-                        className="group relative overflow-hidden rounded-xl border border-white/12 bg-[#0d1319]/80 shadow-[0_10px_28px_rgba(0,0,0,0.35)] transition-all duration-300 hover:border-emerald-400/50 hover:shadow-[0_14px_34px_rgba(16,185,129,0.16)]"
-                        onMouseEnter={(e) => handleHoverItem(item, e)}
-                        onMouseMove={handleMoveTooltip}
-                        onMouseLeave={handleLeaveItem}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            handleLeaveItem();
-                            openLightbox(item.id);
-                          }}
-                          className="block w-full text-left cursor-zoom-in focus:outline-none"
-                          aria-label={item.caption || `Buka foto ${item.kategori} ${item.season}`}
-                        >
-                          <div className="relative overflow-hidden bg-black/40">
-                            <img
-                              src={assetUrl(item.src)}
-                              alt={item.caption || `${item.kategori} ${item.season}`}
-                              loading="lazy"
-                              className="relative z-0 block h-auto w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                            />
-
-                            <div className="pointer-events-none absolute -inset-x-px -bottom-px z-10 h-16 bg-gradient-to-t from-black/78 via-black/25 to-transparent opacity-85 group-hover:opacity-100 transition-opacity" />
-
-                            <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 flex flex-wrap items-center gap-1.5">
-                              <span className="rounded-md border border-white/15 bg-black/70 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-300 backdrop-blur-sm">
-                                {item.season}
-                              </span>
-                              <span className="rounded-md bg-black/60 px-2 py-0.5 font-mono text-[10px] text-slate-200 backdrop-blur-sm">
-                                {item.kategori}
-                              </span>
-                            </div>
-
-                            {hasLore && (
-                              <div className="pointer-events-none absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1 rounded-md border border-purple-400/45 bg-[#140522]/85 px-2 py-0.5 font-mono text-[10px] font-semibold text-purple-200 backdrop-blur-sm">
-                                <EnchantedBookIcon className="h-3.5 w-3.5" />
-                                <span>Lore</span>
-                              </div>
-                            )}
-
-                            {item.caption?.trim() && (
-                              <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3 py-2 text-xs font-semibold text-white truncate">
-                                {item.caption}
-                              </figcaption>
-                            )}
-                          </div>
-                        </button>
-                      </figure>
-                    );
-                  })}
+                  {colItems.map((item) => (
+                    <GalleryPhotoCard
+                      key={item.id}
+                      item={item}
+                      onOpen={openLightbox}
+                      onHover={handleHoverItem}
+                      onMove={handleMoveTooltip}
+                      onLeave={handleLeaveItem}
+                    />
+                  ))}
                 </div>
               ))}
             </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Award,
@@ -17,12 +17,20 @@ import { SEASONS } from '../data/seasons';
 import { GALERI_ITEMS } from '../data/galeri';
 import { LAPORAN_KEUANGAN } from '../data/keuangan';
 import { assetUrl } from '../utils/helpers';
+import { lockBodyScroll, unlockBodyScroll } from '../utils/scrollLock';
 
-// Geometri aliran gelombang horizontal full-bleed dengan jarak antar kartu & ekor garis yang lega
+// Geometri aliran gelombang horizontal full-bleed
 const STEP_W = 470;
-const PAD_X = 300;
 const WAVE_BASE_Y = 88;
 const WAVE_AMP = 44;
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function easeOutCubic(t) {
+  return 1 - Math.pow(1 - t, 3);
+}
 
 function buildSmoothWavePath(points, totalWidth) {
   if (!points.length) return '';
@@ -30,12 +38,17 @@ function buildSmoothWavePath(points, totalWidth) {
 
   const first = points[0];
   const last = points[points.length - 1];
+  const rightSpan = totalWidth - last.x;
+
+  // Ekor gelombang kiri & kanan mengalir penuh melampaui Season 0 dan Season terakhir
   const extended = [
-    { x: 0, y: WAVE_BASE_Y + 18 },
-    { x: Math.round(first.x * 0.45), y: first.y + 34 },
+    { x: 0, y: WAVE_BASE_Y + 14 },
+    { x: Math.round(first.x * 0.36), y: first.y - 22 },
+    { x: Math.round(first.x * 0.72), y: first.y + 28 },
     ...points,
-    { x: Math.round(last.x + (totalWidth - last.x) * 0.55), y: last.y - 32 },
-    { x: totalWidth, y: WAVE_BASE_Y - 12 },
+    { x: Math.round(last.x + rightSpan * 0.28), y: last.y - 28 },
+    { x: Math.round(last.x + rightSpan * 0.64), y: last.y + 20 },
+    { x: totalWidth, y: WAVE_BASE_Y - 10 },
   ];
 
   let d = `M ${extended[0].x} ${extended[0].y}`;
@@ -62,6 +75,143 @@ function getTipeBadgeClass(tipe = '') {
   return 'border-amber-400/40 bg-amber-500/20 text-amber-200';
 }
 
+/**
+ * Memoized SVG Wave Ribbon + Arus Energi Berkelanjutan (tanpa feGaussianBlur berat!)
+ * Menggunakan layered translucent strokes sehingga tetap 60–144 FPS mulus di semua perangkat.
+ */
+const JourneyWaveSvg = memo(function JourneyWaveSvg({
+  trackWidth,
+  wavePath,
+  wavePathSecondary,
+  ambientStars,
+}) {
+  return (
+    <svg
+      width={trackWidth}
+      height="240"
+      viewBox={`0 0 ${trackWidth} 240`}
+      className="pointer-events-none absolute top-0 left-0 z-0 overflow-visible"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="journeyStreamCore" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#94a3b8" stopOpacity="0" />
+          <stop offset="6%" stopColor="#94a3b8" stopOpacity="0.48" />
+          <stop offset="28%" stopColor="#6ee7b7" stopOpacity="0.88" />
+          <stop offset="68%" stopColor="#e0f2fe" stopOpacity="0.92" />
+          <stop offset="88%" stopColor="#fde68a" stopOpacity="0.88" />
+          <stop offset="95%" stopColor="#a78bfa" stopOpacity="0.42" />
+          <stop offset="100%" stopColor="#a78bfa" stopOpacity="0" />
+        </linearGradient>
+
+        <linearGradient id="journeyStreamGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#10b981" stopOpacity="0" />
+          <stop offset="8%" stopColor="#10b981" stopOpacity="0.42" />
+          <stop offset="48%" stopColor="#38bdf8" stopOpacity="0.48" />
+          <stop offset="84%" stopColor="#f59e0b" stopOpacity="0.42" />
+          <stop offset="94%" stopColor="#8b5cf6" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
+        </linearGradient>
+
+        <linearGradient id="journeyEnergyPulse" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#6ee7b7" stopOpacity="0" />
+          <stop offset="8%" stopColor="#a7f3d0" stopOpacity="0.95" />
+          <stop offset="55%" stopColor="#ffffff" stopOpacity="1" />
+          <stop offset="90%" stopColor="#fde68a" stopOpacity="0.95" />
+          <stop offset="100%" stopColor="#fde68a" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+
+      {/* Partikel stardust kelap-kelip ringan di sepanjang pita */}
+      {ambientStars.map((st) => (
+        <circle
+          key={st.id}
+          cx={st.cx}
+          cy={st.cy}
+          r={st.r}
+          fill={st.color}
+          className="journey-star-float"
+          style={{
+            animationDelay: st.delay,
+            animationDuration: st.duration,
+          }}
+        />
+      ))}
+
+      {/* Aura lebar lembut berlapis (pengganti feGaussianBlur berat -> 10x lebih ringan!) */}
+      <path
+        d={wavePath}
+        fill="none"
+        stroke="url(#journeyStreamGlow)"
+        strokeWidth="30"
+        strokeOpacity="0.14"
+        strokeLinecap="round"
+      />
+      <path
+        d={wavePath}
+        fill="none"
+        stroke="url(#journeyStreamGlow)"
+        strokeWidth="12"
+        strokeOpacity="0.26"
+        strokeLinecap="round"
+      />
+
+      {/* Garis bayangan sekunder */}
+      <path
+        d={wavePathSecondary}
+        fill="none"
+        stroke="url(#journeyStreamCore)"
+        strokeWidth="1.2"
+        strokeOpacity="0.32"
+      />
+
+      {/* Pita inti */}
+      <path
+        d={wavePath}
+        fill="none"
+        stroke="url(#journeyStreamCore)"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+
+      {/* Halo arus cahaya (sinkron dengan core pulse, tanpa SVG filter) */}
+      <path
+        d={wavePath}
+        fill="none"
+        stroke="url(#journeyEnergyPulse)"
+        strokeWidth="9.5"
+        strokeOpacity="0.24"
+        strokeLinecap="round"
+        strokeDasharray="110 260"
+        className="journey-energy-flow"
+      />
+
+      {/* Inti arus cahaya mengalir kontinu */}
+      <path
+        d={wavePath}
+        fill="none"
+        stroke="url(#journeyEnergyPulse)"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+        strokeDasharray="110 260"
+        className="journey-energy-flow"
+      />
+
+      {/* Benang cahaya tipis sekunder untuk ritme organik */}
+      <path
+        d={wavePathSecondary}
+        fill="none"
+        stroke="url(#journeyEnergyPulse)"
+        strokeWidth="1.35"
+        strokeLinecap="round"
+        strokeDasharray="36 210"
+        strokeOpacity="0.68"
+        className="journey-energy-shimmer"
+      />
+    </svg>
+  );
+});
+
 export default function PerjalananPage({ onNavigate }) {
   // Urutan kronologis 0 -> VIII mengalir kiri ke kanan menuju Season 8 OTW
   const chronologicalSeasons = useMemo(
@@ -69,7 +219,13 @@ export default function PerjalananPage({ onNavigate }) {
     []
   );
 
-  // State modal, chapter aktif di tengah viewport, & hover preview pada floating dock
+  // Lebar viewport container agar padding kiri/kanan dinamis & Season 0 + Season terakhir bisa pas tengah
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof document !== 'undefined'
+      ? document.documentElement.clientWidth || window.innerWidth
+      : 1280
+  );
+
   const [modalSeasonId, setModalSeasonId] = useState(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [centerSeasonId, setCenterSeasonId] = useState(
@@ -79,22 +235,44 @@ export default function PerjalananPage({ onNavigate }) {
   const [dockHoveredSeason, setDockHoveredSeason] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  const closeTimerRef = useRef(null);
-  const arrivalRafRef = useRef(null);
-  const arrivalOpenTimerRef = useRef(null);
   const scrollRef = useRef(null);
-  const dragStateRef = useRef({ active: false, startX: 0, startScrollLeft: 0, moved: false });
+  const progressBarRef = useRef(null);
+  const hasInitScrollRef = useRef(false);
+
+  const closeTimerRef = useRef(null);
+  const openRaf1Ref = useRef(null);
+  const openRaf2Ref = useRef(null);
+  const scrollAnimRafRef = useRef(null);
+  const arrivalOpenTimerRef = useRef(null);
+  const inertiaRafRef = useRef(null);
+  const scrollSyncRafRef = useRef(null);
+
+  const dragStateRef = useRef({
+    active: false,
+    startX: 0,
+    startScrollLeft: 0,
+    lastScrollLeft: 0,
+    velocity: 0,
+    moved: false,
+  });
   const suppressClickRef = useRef(false);
+  const pointerDownSeasonIdRef = useRef(null);
+
+  // Padding kiri & kanan dinamis: cukup lega supaya Season 0 maupun Season terakhir
+  // bisa mendarat tepat di tengah layar (baik 390px HP, 1366px laptop, 1920px, maupun 2560px)
+  const sidePad = useMemo(
+    () => Math.max(220, Math.ceil(viewportWidth / 2 - STEP_W / 2 + 120)),
+    [viewportWidth]
+  );
 
   const nodes = useMemo(() => {
     return chronologicalSeasons.map((season, idx) => ({
       season,
-      x: PAD_X + idx * STEP_W + STEP_W / 2,
+      x: sidePad + idx * STEP_W + STEP_W / 2,
       y: Math.round(WAVE_BASE_Y + Math.sin(idx * 1.18 + 0.4) * WAVE_AMP),
     }));
-  }, [chronologicalSeasons]);
+  }, [chronologicalSeasons, sidePad]);
 
-  // Partikel bintang halus di sekitar aliran gelombang (posisi deterministik agar 0 re-render)
   const ambientStars = useMemo(() => {
     const stars = [];
     nodes.forEach((n, idx) => {
@@ -105,16 +283,16 @@ export default function PerjalananPage({ onNavigate }) {
           cy: n.y - 26 + ((idx * 17) % 24),
           r: idx % 2 === 0 ? 2.1 : 1.5,
           delay: `${(idx * 0.7) % 4}s`,
-          duration: `${5 + (idx % 3)}s`,
+          duration: `${4.6 + (idx % 3)}s`,
           color: idx === nodes.length - 1 ? '#fde68a' : '#a7f3d0',
         },
         {
           id: `st-b-${idx}`,
           cx: n.x + 110,
           cy: n.y + 22 - ((idx * 13) % 26),
-          r: idx % 3 === 0 ? 2.4 : 1.4,
+          r: idx % 3 === 0 ? 2.3 : 1.4,
           delay: `${(idx * 1.1 + 1.2) % 4.5}s`,
-          duration: `${6 + (idx % 3)}s`,
+          duration: `${5.6 + (idx % 3)}s`,
           color: idx >= nodes.length - 2 ? '#fcd34d' : '#bae6fd',
         }
       );
@@ -122,7 +300,7 @@ export default function PerjalananPage({ onNavigate }) {
     return stars;
   }, [nodes]);
 
-  const trackWidth = PAD_X * 2 + chronologicalSeasons.length * STEP_W;
+  const trackWidth = sidePad * 2 + chronologicalSeasons.length * STEP_W;
   const wavePath = useMemo(() => buildSmoothWavePath(nodes, trackWidth), [nodes, trackWidth]);
   const wavePathSecondary = useMemo(
     () =>
@@ -133,11 +311,15 @@ export default function PerjalananPage({ onNavigate }) {
     [nodes, trackWidth]
   );
 
-  // Batalkan navigasi scroll-lalu-buka yang sedang berjalan
-  const cancelPendingArrival = useCallback(() => {
-    if (arrivalRafRef.current) {
-      cancelAnimationFrame(arrivalRafRef.current);
-      arrivalRafRef.current = null;
+  // Hentikan seluruh animasi scroll, inersia, dan timer buka modal tertunda secara bersih
+  const cancelScrollMotion = useCallback(() => {
+    if (scrollAnimRafRef.current) {
+      cancelAnimationFrame(scrollAnimRafRef.current);
+      scrollAnimRafRef.current = null;
+    }
+    if (inertiaRafRef.current) {
+      cancelAnimationFrame(inertiaRafRef.current);
+      inertiaRafRef.current = null;
     }
     if (arrivalOpenTimerRef.current) {
       clearTimeout(arrivalOpenTimerRef.current);
@@ -146,11 +328,53 @@ export default function PerjalananPage({ onNavigate }) {
     setNavTargetId(null);
   }, []);
 
-  // Deteksi chapter yang paling dekat dengan pusat horizontal layar saat scroll/drag
-  const updateCenterSeason = useCallback(() => {
+  // Pantau lebar container secara akurat via ResizeObserver
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return undefined;
+
+    const syncWidth = () => {
+      if (el.clientWidth > 0) setViewportWidth(el.clientWidth);
+    };
+    syncWidth();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(syncWidth);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', syncWidth, { passive: true });
+    return () => window.removeEventListener('resize', syncWidth);
+  }, []);
+
+  // Hitung target scrollLeft agar node chapter tepat di pusat horizontal viewport
+  const getTargetScrollLeft = useCallback(
+    (seasonId) => {
+      const el = scrollRef.current;
+      const targetNode = nodes.find((n) => n.season.id === seasonId);
+      if (!el || !targetNode) return 0;
+      const raw = targetNode.x - el.clientWidth / 2;
+      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+      return Math.min(maxScroll, Math.max(0, raw));
+    },
+    [nodes]
+  );
+
+  // Sinkronkan chapter aktif di tengah + progress hairline dock (dithrottle per-frame rAF)
+  const syncScrollIndicators = useCallback(() => {
     const el = scrollRef.current;
     if (!el || !nodes.length) return;
+
+    const firstNodeX = nodes[0].x;
+    const lastNodeX = nodes[nodes.length - 1].x;
     const viewportCenter = el.scrollLeft + el.clientWidth / 2;
+
+    // Update garis progres dock langsung via transform (0 React re-render!)
+    if (progressBarRef.current && lastNodeX > firstNodeX) {
+      const ratio = Math.min(1, Math.max(0, (viewportCenter - firstNodeX) / (lastNodeX - firstNodeX)));
+      progressBarRef.current.style.transform = `scaleX(${Math.max(0.06, ratio)})`;
+    }
+
     let closest = nodes[0];
     let minDist = Infinity;
     for (const n of nodes) {
@@ -160,39 +384,112 @@ export default function PerjalananPage({ onNavigate }) {
         closest = n;
       }
     }
-    setCenterSeasonId(closest.season.id);
+    setCenterSeasonId((prev) => (prev === closest.season.id ? prev : closest.season.id));
   }, [nodes]);
 
-  // Saat halaman pertama kali dibuka, tampilkan sisi kanan (season terbaru + Season 8 OTW)
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    el.scrollLeft = el.scrollWidth;
-    updateCenterSeason();
-  }, [updateCenterSeason]);
+  const handleTrackScroll = useCallback(() => {
+    if (scrollSyncRafRef.current) return;
+    scrollSyncRafRef.current = requestAnimationFrame(() => {
+      scrollSyncRafRef.current = null;
+      syncScrollIndicators();
+    });
+  }, [syncScrollIndicators]);
 
+  // Saat halaman pertama kali dibuka, langsung pusatkan ke Season terakhir (Season VIII OTW)
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el || hasInitScrollRef.current || !nodes.length) return;
+    if (el.clientWidth <= 0) return;
+
+    const lastSeason = chronologicalSeasons[chronologicalSeasons.length - 1];
+    if (lastSeason) {
+      el.scrollLeft = getTargetScrollLeft(lastSeason.id);
+      hasInitScrollRef.current = true;
+      syncScrollIndicators();
+    }
+  }, [chronologicalSeasons, getTargetScrollLeft, nodes.length, syncScrollIndicators]);
+
+  // Mesin smooth scroll deterministik berbasis rAF — presisi ±0px di 60Hz/120Hz/144Hz/240Hz!
+  const animateScrollTo = useCallback(
+    (targetX, { duration, easing = easeInOutCubic, onArrive } = {}) => {
+      cancelScrollMotion();
+      const el = scrollRef.current;
+      if (!el) {
+        onArrive?.();
+        return;
+      }
+
+      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+      const clampedTarget = Math.min(maxScroll, Math.max(0, targetX));
+      const startX = el.scrollLeft;
+      const delta = clampedTarget - startX;
+
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (prefersReduced || Math.abs(delta) < 1.5) {
+        el.scrollLeft = clampedTarget;
+        syncScrollIndicators();
+        onArrive?.();
+        return;
+      }
+
+      const resolvedDuration =
+        duration ?? Math.min(820, Math.max(380, 320 + Math.abs(delta) * 0.16));
+      const startTime = performance.now();
+
+      const step = (now) => {
+        const progress = Math.min(1, (now - startTime) / resolvedDuration);
+        el.scrollLeft = startX + delta * easing(progress);
+        syncScrollIndicators();
+
+        if (progress < 1) {
+          scrollAnimRafRef.current = requestAnimationFrame(step);
+        } else {
+          scrollAnimRafRef.current = null;
+          el.scrollLeft = clampedTarget;
+          syncScrollIndicators();
+          onArrive?.();
+        }
+      };
+
+      scrollAnimRafRef.current = requestAnimationFrame(step);
+    },
+    [cancelScrollMotion, syncScrollIndicators]
+  );
+
+  // Cleanup saat unmount
   useEffect(() => {
     return () => {
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-      cancelPendingArrival();
+      if (openRaf1Ref.current) cancelAnimationFrame(openRaf1Ref.current);
+      if (openRaf2Ref.current) cancelAnimationFrame(openRaf2Ref.current);
+      if (scrollSyncRafRef.current) cancelAnimationFrame(scrollSyncRafRef.current);
+      cancelScrollMotion();
     };
-  }, [cancelPendingArrival]);
+  }, [cancelScrollMotion]);
 
-  // Click-and-drag mouse scrolling ala Journey Log game
+  // Click-and-drag mouse scrolling + inersia lembut ala Journey Log WuWa
   useEffect(() => {
     const handleMouseMove = (e) => {
       const drag = dragStateRef.current;
       const el = scrollRef.current;
       if (!drag.active || !el) return;
+
       const dx = e.pageX - drag.startX;
       if (!drag.moved && Math.abs(dx) > 6) {
         drag.moved = true;
         setIsDragging(true);
-        cancelPendingArrival();
+        cancelScrollMotion();
       }
       if (drag.moved) {
         e.preventDefault();
-        el.scrollLeft = drag.startScrollLeft - dx * 1.15;
+        const nextLeft = drag.startScrollLeft - dx * 1.12;
+        const instantVel = nextLeft - drag.lastScrollLeft;
+        drag.velocity = drag.velocity * 0.45 + instantVel * 0.55;
+        drag.lastScrollLeft = nextLeft;
+        el.scrollLeft = nextLeft;
       }
     };
 
@@ -200,15 +497,48 @@ export default function PerjalananPage({ onNavigate }) {
       const drag = dragStateRef.current;
       if (!drag.active) return;
       const wasMoved = drag.moved;
+      const releaseVel = drag.velocity;
       drag.active = false;
       drag.moved = false;
+      drag.velocity = 0;
       setIsDragging(false);
 
       if (wasMoved) {
         suppressClickRef.current = true;
         setTimeout(() => {
           suppressClickRef.current = false;
-        }, 90);
+        }, 120);
+
+        const prefersReduced =
+          typeof window !== 'undefined' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // Jalankan inersia lembut yang konsisten di 60Hz–240Hz
+        if (!prefersReduced && Math.abs(releaseVel) > 1.2 && scrollRef.current) {
+          let vel = Math.max(-42, Math.min(42, releaseVel));
+          let prevTime = performance.now();
+
+          const glide = (now) => {
+            const el = scrollRef.current;
+            if (!el) return;
+            const dt = Math.min(32, Math.max(4, now - prevTime));
+            prevTime = now;
+
+            const scale = dt / 16.67;
+            const before = el.scrollLeft;
+            el.scrollLeft = before + vel * scale;
+            vel *= Math.pow(0.91, scale);
+
+            const hitEdge = Math.abs(el.scrollLeft - before) < 0.05;
+            if (Math.abs(vel) > 0.25 && !hitEdge) {
+              inertiaRafRef.current = requestAnimationFrame(glide);
+            } else {
+              inertiaRafRef.current = null;
+            }
+          };
+
+          inertiaRafRef.current = requestAnimationFrame(glide);
+        }
       }
     };
 
@@ -220,16 +550,26 @@ export default function PerjalananPage({ onNavigate }) {
       window.removeEventListener('mouseup', handleMouseUp);
       window.removeEventListener('blur', handleMouseUp);
     };
-  }, [cancelPendingArrival]);
+  }, [cancelScrollMotion]);
 
   const handleTrackMouseDown = (e) => {
     if (e.button !== 0 || !scrollRef.current) return;
+    cancelScrollMotion();
     dragStateRef.current = {
       active: true,
       startX: e.pageX,
       startScrollLeft: scrollRef.current.scrollLeft,
+      lastScrollLeft: scrollRef.current.scrollLeft,
+      velocity: 0,
       moved: false,
     };
+  };
+
+  // Jika user scroll manual dengan trackpad/touch/wheel di track, batalkan auto-scroll tertunda
+  const handleTrackWheel = (e) => {
+    if (Math.abs(e.deltaX) > 1 || e.shiftKey) {
+      cancelScrollMotion();
+    }
   };
 
   const activeModalIndex = useMemo(
@@ -239,113 +579,87 @@ export default function PerjalananPage({ onNavigate }) {
   const activeModalSeason =
     activeModalIndex >= 0 ? chronologicalSeasons[activeModalIndex] : null;
 
-  const getTargetScrollLeft = useCallback(
-    (seasonId) => {
-      const idx = chronologicalSeasons.findIndex((s) => s.id === seasonId);
-      const el = scrollRef.current;
-      if (idx < 0 || !el) return 0;
-      const raw = PAD_X + idx * STEP_W + STEP_W / 2 - el.clientWidth / 2;
-      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-      return Math.min(maxScroll, Math.max(0, raw));
-    },
-    [chronologicalSeasons]
-  );
-
-  const scrollToChapter = useCallback(
-    (seasonId) => {
-      const el = scrollRef.current;
-      if (!el) return;
-      const targetX = getTargetScrollLeft(seasonId);
-      el.scrollTo({ left: targetX, behavior: 'smooth' });
-    },
-    [getTargetScrollLeft]
-  );
-
+  // Buka modal dengan double-rAF supaya animasi fade + scale selalu ter-render mulus di semua Hz
   const revealModalImmediate = useCallback((seasonId) => {
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
+    if (openRaf1Ref.current) cancelAnimationFrame(openRaf1Ref.current);
+    if (openRaf2Ref.current) cancelAnimationFrame(openRaf2Ref.current);
+
     setNavTargetId(null);
     setModalSeasonId(seasonId);
-    requestAnimationFrame(() => {
-      setIsModalVisible(true);
+    setIsModalVisible(false);
+
+    openRaf1Ref.current = requestAnimationFrame(() => {
+      openRaf2Ref.current = requestAnimationFrame(() => {
+        setIsModalVisible(true);
+      });
     });
   }, []);
 
-  // Klik langsung di kartu/node: center & buka modal
+  // Klik langsung di kartu/node: proteksi anti-misclick, pusatkan halus, lalu buka modal
   const openSeasonModal = useCallback(
     (seasonId, fromTrack = false) => {
-      if (fromTrack && suppressClickRef.current) return;
-      cancelPendingArrival();
-      scrollToChapter(seasonId);
+      if (fromTrack) {
+        if (suppressClickRef.current) return;
+        if (pointerDownSeasonIdRef.current && pointerDownSeasonIdRef.current !== seasonId) {
+          pointerDownSeasonIdRef.current = null;
+          return;
+        }
+      }
+      pointerDownSeasonIdRef.current = null;
+      const targetX = getTargetScrollLeft(seasonId);
+      animateScrollTo(targetX, { duration: 420, easing: easeOutCubic });
       revealModalImmediate(seasonId);
     },
-    [cancelPendingArrival, scrollToChapter, revealModalImmediate]
+    [animateScrollTo, getTargetScrollLeft, revealModalImmediate]
   );
 
-  // Klik dari Floating Dock Bawah: geser dulu sampai chapter tiba di tengah, BARU buka modal!
+  // Klik angka Romawi di Floating Dock: geser presisi sampai pas tengah layar dulu, BARU buka modal!
   const handleDockSelectChapter = useCallback(
     (seasonId) => {
-      cancelPendingArrival();
-      const el = scrollRef.current;
-      if (!el) {
-        revealModalImmediate(seasonId);
-        return;
-      }
-
+      const targetX = getTargetScrollLeft(seasonId);
       const prefersReduced =
         typeof window !== 'undefined' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const targetX = getTargetScrollLeft(seasonId);
-      const distance = Math.abs(targetX - el.scrollLeft);
 
       setNavTargetId(seasonId);
-      setCenterSeasonId(seasonId);
 
-      // Jika sudah dekat atau prefers-reduced-motion aktif, beri jeda singkat lalu buka
-      if (prefersReduced || distance < 14) {
-        el.scrollTo({ left: targetX, behavior: prefersReduced ? 'auto' : 'smooth' });
-        arrivalOpenTimerRef.current = setTimeout(() => {
-          revealModalImmediate(seasonId);
-        }, prefersReduced ? 40 : 200);
-        return;
-      }
-
-      // Mulai smooth scroll dan pantau sampai posisi scroll benar-benar tiba di chapter tujuan
-      el.scrollTo({ left: targetX, behavior: 'smooth' });
-
-      const startTime = performance.now();
-      let lastPos = el.scrollLeft;
-      let stableFrames = 0;
-
-      const watchArrival = (now) => {
-        const current = el.scrollLeft;
-        const remaining = Math.abs(current - targetX);
-        const elapsed = now - startTime;
-
-        if (Math.abs(current - lastPos) < 0.6 && elapsed > 120) {
-          stableFrames += 1;
-        } else {
-          stableFrames = 0;
-        }
-        lastPos = current;
-
-        if (remaining <= 4 || stableFrames >= 4 || elapsed >= 950) {
-          arrivalRafRef.current = null;
-          // Jeda sinematik singkat saat kartu sudah tiba & menyala di tengah sebelum modal muncul
-          arrivalOpenTimerRef.current = setTimeout(() => {
+      animateScrollTo(targetX, {
+        easing: easeInOutCubic,
+        onArrive: () => {
+          setCenterSeasonId(seasonId);
+          if (prefersReduced) {
             revealModalImmediate(seasonId);
-          }, 190);
-          return;
-        }
-
-        arrivalRafRef.current = requestAnimationFrame(watchArrival);
-      };
-
-      arrivalRafRef.current = requestAnimationFrame(watchArrival);
+          } else {
+            arrivalOpenTimerRef.current = setTimeout(() => {
+              arrivalOpenTimerRef.current = null;
+              revealModalImmediate(seasonId);
+            }, 180);
+          }
+        },
+      });
     },
-    [cancelPendingArrival, getTargetScrollLeft, revealModalImmediate]
+    [animateScrollTo, getTargetScrollLeft, revealModalImmediate]
+  );
+
+  // Tombol < dan > di dock / panah keyboard: geser tepat 1 chapter ke kiri/kanan (mode jelajah)
+  const stepTrackChapter = useCallback(
+    (delta) => {
+      const baseId = navTargetId || centerSeasonId;
+      const currentIdx = chronologicalSeasons.findIndex((s) => s.id === baseId);
+      const safeIdx = currentIdx >= 0 ? currentIdx : chronologicalSeasons.length - 1;
+      const nextIdx = Math.min(chronologicalSeasons.length - 1, Math.max(0, safeIdx + delta));
+      const nextSeason = chronologicalSeasons[nextIdx];
+      if (!nextSeason) return;
+
+      const targetX = getTargetScrollLeft(nextSeason.id);
+      animateScrollTo(targetX, { duration: 460, easing: easeOutCubic });
+      setCenterSeasonId(nextSeason.id);
+    },
+    [animateScrollTo, centerSeasonId, chronologicalSeasons, getTargetScrollLeft, navTargetId]
   );
 
   const closeSeasonModal = useCallback(() => {
@@ -364,30 +678,51 @@ export default function PerjalananPage({ onNavigate }) {
       if (nextIdx < 0 || nextIdx >= chronologicalSeasons.length) return;
       const nextSeason = chronologicalSeasons[nextIdx];
       setModalSeasonId(nextSeason.id);
-      scrollToChapter(nextSeason.id);
+      setCenterSeasonId(nextSeason.id);
+      animateScrollTo(getTargetScrollLeft(nextSeason.id), {
+        duration: 460,
+        easing: easeOutCubic,
+      });
     },
-    [activeModalIndex, chronologicalSeasons, scrollToChapter]
+    [activeModalIndex, animateScrollTo, chronologicalSeasons, getTargetScrollLeft]
   );
 
+  // Kunci scroll halaman tanpa zoom BG saat modal aktif + shortcut keyboard
   useEffect(() => {
     if (!activeModalSeason) return undefined;
+    lockBodyScroll();
     const onKeyDown = (e) => {
       if (e.key === 'Escape') closeSeasonModal();
       if (e.key === 'ArrowLeft') stepModalSeason(-1);
       if (e.key === 'ArrowRight') stepModalSeason(1);
     };
-    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = '';
+      unlockBodyScroll();
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [activeModalSeason, closeSeasonModal, stepModalSeason]);
 
-  const scrollTrackBy = (delta) => {
-    cancelPendingArrival();
-    scrollRef.current?.scrollBy({ left: delta, behavior: 'smooth' });
-  };
+  // Navigasi keyboard di stage Journey Log saat modal tertutup (← / → geser chapter, Enter buka)
+  useEffect(() => {
+    if (activeModalSeason) return undefined;
+    const onStageKeyDown = (e) => {
+      const tag = e.target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepTrackChapter(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepTrackChapter(1);
+      } else if (e.key === 'Enter' && e.target === document.body) {
+        const targetId = navTargetId || centerSeasonId;
+        if (targetId) openSeasonModal(targetId, false);
+      }
+    };
+    window.addEventListener('keydown', onStageKeyDown);
+    return () => window.removeEventListener('keydown', onStageKeyDown);
+  }, [activeModalSeason, centerSeasonId, navTargetId, openSeasonModal, stepTrackChapter]);
 
   const modalPhotoCount = activeModalSeason?.galeriFilter
     ? GALERI_ITEMS.filter(
@@ -402,8 +737,15 @@ export default function PerjalananPage({ onNavigate }) {
   const firstRoman = chronologicalSeasons[0]?.roman || '0';
   const lastRoman = chronologicalSeasons[chronologicalSeasons.length - 1]?.roman || 'VIII';
   const completedCount = chronologicalSeasons.filter((s) => s.status === 'selesai').length;
+  const otwCount = chronologicalSeasons.filter((s) => s.status === 'otw').length;
+
   const highlightedSeasonId =
     (isModalVisible && modalSeasonId) || navTargetId || centerSeasonId;
+  const activeCenterIndex = chronologicalSeasons.findIndex((s) => s.id === highlightedSeasonId);
+  const previewSeason =
+    dockHoveredSeason ||
+    chronologicalSeasons.find((s) => s.id === highlightedSeasonId) ||
+    chronologicalSeasons[chronologicalSeasons.length - 1];
 
   return (
     <div className="relative flex min-h-[80vh] w-full flex-col justify-between py-6 sm:py-8">
@@ -420,19 +762,24 @@ export default function PerjalananPage({ onNavigate }) {
               Journey Log
             </h1>
             <p className="text-xs text-slate-300/85">
-              Alur perjalanan Ruminity dari Season {firstRoman} hingga Season {lastRoman} (OTW)
+              Alur perjalanan Ruminity dari Season {firstRoman} hingga Season {lastRoman}
+              {otwCount > 0 ? ' (OTW)' : ''}
             </p>
           </div>
         </div>
 
-        {/* Badge progres ringkas ala chapter log */}
+        {/* Badge progres ringkas ala chapter log (dinamis dari SEASONS) */}
         <div className="hidden sm:inline-flex items-center gap-2.5 rounded-xl border border-white/12 bg-[#0b1117]/68 px-3.5 py-2 font-mono text-xs text-slate-300 backdrop-blur-md">
           <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
           <span>
             <strong className="text-white">{completedCount}</strong> Chapter Tercatat
           </span>
-          <span className="text-slate-600">·</span>
-          <span className="text-amber-300">1 OTW</span>
+          {otwCount > 0 && (
+            <>
+              <span className="text-slate-600">·</span>
+              <span className="text-amber-300">{otwCount} OTW</span>
+            </>
+          )}
         </div>
       </div>
 
@@ -442,140 +789,37 @@ export default function PerjalananPage({ onNavigate }) {
       <div className="relative my-auto w-full py-2">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 z-20 w-8 sm:w-16 bg-gradient-to-r from-[#0a0f14]/80 to-transparent"
+          className="pointer-events-none absolute inset-y-0 left-0 z-20 w-8 sm:w-16 bg-gradient-to-r from-[#0a0f14]/75 to-transparent"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 z-20 w-8 sm:w-16 bg-gradient-to-l from-[#0a0f14]/80 to-transparent"
+          className="pointer-events-none absolute inset-y-0 right-0 z-20 w-8 sm:w-16 bg-gradient-to-l from-[#0a0f14]/75 to-transparent"
         />
 
         <div
           ref={scrollRef}
           onMouseDown={handleTrackMouseDown}
-          onScroll={updateCenterSeason}
+          onWheel={handleTrackWheel}
+          onTouchStart={cancelScrollMotion}
+          onScroll={handleTrackScroll}
           className={`journey-scroll relative w-full overflow-x-auto pb-8 pt-4 select-none ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab'
           }`}
         >
           <div
-            className="relative mx-auto"
+            className="relative"
             style={{
               width: `${trackWidth}px`,
               height: '500px',
             }}
           >
-            {/* Flowing Luminous Ribbon SVG + Arus Energi Berkelanjutan + Partikel Bintang */}
-            <svg
-              width={trackWidth}
-              height="240"
-              viewBox={`0 0 ${trackWidth} 240`}
-              className="pointer-events-none absolute top-0 left-0 z-0 overflow-visible"
-              aria-hidden="true"
-            >
-              <defs>
-                <linearGradient id="journeyStreamCore" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#94a3b8" stopOpacity="0" />
-                  <stop offset="7%" stopColor="#94a3b8" stopOpacity="0.52" />
-                  <stop offset="30%" stopColor="#6ee7b7" stopOpacity="0.88" />
-                  <stop offset="68%" stopColor="#e0f2fe" stopOpacity="0.92" />
-                  <stop offset="88%" stopColor="#fde68a" stopOpacity="0.88" />
-                  <stop offset="94%" stopColor="#a78bfa" stopOpacity="0.45" />
-                  <stop offset="100%" stopColor="#a78bfa" stopOpacity="0" />
-                </linearGradient>
-
-                <linearGradient id="journeyStreamGlow" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#10b981" stopOpacity="0" />
-                  <stop offset="8%" stopColor="#10b981" stopOpacity="0.22" />
-                  <stop offset="48%" stopColor="#38bdf8" stopOpacity="0.3" />
-                  <stop offset="84%" stopColor="#f59e0b" stopOpacity="0.26" />
-                  <stop offset="93%" stopColor="#8b5cf6" stopOpacity="0.16" />
-                  <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
-                </linearGradient>
-
-                <linearGradient id="journeyEnergyPulse" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#6ee7b7" stopOpacity="0" />
-                  <stop offset="10%" stopColor="#a7f3d0" stopOpacity="0.95" />
-                  <stop offset="55%" stopColor="#ffffff" stopOpacity="1" />
-                  <stop offset="88%" stopColor="#fde68a" stopOpacity="0.95" />
-                  <stop offset="100%" stopColor="#fde68a" stopOpacity="0" />
-                </linearGradient>
-
-                <filter id="streamBlur" x="-10%" y="-80%" width="120%" height="260%">
-                  <feGaussianBlur stdDeviation="9" />
-                </filter>
-
-                <filter id="energyGlow" x="-5%" y="-60%" width="110%" height="220%">
-                  <feGaussianBlur stdDeviation="2.5" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-              </defs>
-
-              {/* Partikel stardust halus yang mengambang di sepanjang pita */}
-              {ambientStars.map((st) => (
-                <circle
-                  key={st.id}
-                  cx={st.cx}
-                  cy={st.cy}
-                  r={st.r}
-                  fill={st.color}
-                  className="journey-star-float"
-                  style={{
-                    animationDelay: st.delay,
-                    animationDuration: st.duration,
-                  }}
-                />
-              ))}
-
-              {/* Aura lebar lembut */}
-              <path
-                d={wavePath}
-                fill="none"
-                stroke="url(#journeyStreamGlow)"
-                strokeWidth="26"
-                filter="url(#streamBlur)"
-              />
-              {/* Garis bayangan sekunder */}
-              <path
-                d={wavePathSecondary}
-                fill="none"
-                stroke="url(#journeyStreamCore)"
-                strokeWidth="1.2"
-                strokeOpacity="0.32"
-              />
-              {/* Pita inti */}
-              <path
-                d={wavePath}
-                fill="none"
-                stroke="url(#journeyStreamCore)"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-              />
-              {/* Lapisan arus cahaya mengalir kontinu (stroke-dashoffset) */}
-              <path
-                d={wavePath}
-                fill="none"
-                stroke="url(#journeyEnergyPulse)"
-                strokeWidth="3.2"
-                strokeLinecap="round"
-                strokeDasharray="110 260"
-                filter="url(#energyGlow)"
-                className="journey-energy-flow"
-              />
-              {/* Benang cahaya tipis sekunder untuk ritme organik */}
-              <path
-                d={wavePathSecondary}
-                fill="none"
-                stroke="url(#journeyEnergyPulse)"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-                strokeDasharray="36 210"
-                strokeOpacity="0.7"
-                className="journey-energy-shimmer"
-              />
-            </svg>
+            {/* Memoized SVG Wave Ribbon + Arus Energi Berkelanjutan */}
+            <JourneyWaveSvg
+              trackWidth={trackWidth}
+              wavePath={wavePath}
+              wavePathSecondary={wavePathSecondary}
+              ambientStars={ambientStars}
+            />
 
             {/* Node & Season Cards sepanjang garis gelombang (group/chapter menghubungkan hover card -> node!) */}
             {nodes.map(({ season, x, y }) => {
@@ -598,26 +842,29 @@ export default function PerjalananPage({ onNavigate }) {
                   {/* Circular Emblem Node */}
                   <button
                     type="button"
+                    onMouseDown={() => {
+                      pointerDownSeasonIdRef.current = season.id;
+                    }}
                     onClick={() => openSeasonModal(season.id, true)}
                     aria-label={`Buka detail ${season.label}: ${season.judul}`}
-                    className={`relative flex h-12 w-12 items-center justify-center rounded-full border transition-all duration-500 cursor-pointer ${
+                    className={`relative flex h-12 w-12 items-center justify-center rounded-full border transition-all duration-300 cursor-pointer ${
                       isOtw
                         ? 'journey-gold-breathe bg-[#16171f]/95 group-hover/chapter:scale-110'
                         : isHighlighted
-                          ? 'border-emerald-300 bg-[#0d1917]/95 shadow-[0_0_26px_rgba(52,211,153,0.6)] scale-110'
+                          ? 'border-emerald-300 bg-[#0d1917]/95 shadow-[0_0_24px_rgba(52,211,153,0.58)] scale-110'
                           : hasSponsor
-                            ? 'border-amber-300/60 bg-[#141720]/90 group-hover/chapter:border-amber-300 group-hover/chapter:shadow-[0_0_24px_rgba(251,191,36,0.5)] group-hover/chapter:scale-110'
-                            : 'border-white/40 bg-[#10171f]/90 group-hover/chapter:border-emerald-300/90 group-hover/chapter:shadow-[0_0_24px_rgba(52,211,153,0.48)] group-hover/chapter:scale-110'
+                            ? 'border-amber-300/60 bg-[#141720]/90 group-hover/chapter:border-amber-300 group-hover/chapter:shadow-[0_0_22px_rgba(251,191,36,0.48)] group-hover/chapter:scale-110'
+                            : 'border-white/40 bg-[#10171f]/90 group-hover/chapter:border-emerald-300/90 group-hover/chapter:shadow-[0_0_22px_rgba(52,211,153,0.46)] group-hover/chapter:scale-110'
                     }`}
                   >
                     {/* Ring luar ornamen berputar pelan saat di-hover / aktif */}
                     <span
                       aria-hidden="true"
-                      className={`pointer-events-none absolute -inset-2 rounded-full border border-dashed transition-all duration-500 ${
+                      className={`pointer-events-none absolute -inset-2 rounded-full border border-dashed transition-all duration-300 ${
                         isOtw
                           ? 'border-amber-300/65 opacity-95 journey-ring-spin'
                           : isHighlighted || isArriving
-                            ? 'border-emerald-300/70 opacity-100 journey-ring-spin'
+                            ? 'border-emerald-300/75 opacity-100 journey-ring-spin'
                             : 'border-white/25 opacity-60 group-hover/chapter:border-emerald-300/75 group-hover/chapter:opacity-100 journey-ring-hover-spin'
                       }`}
                     />
@@ -635,7 +882,7 @@ export default function PerjalananPage({ onNavigate }) {
                   {/* Garis vertikal turun ke label — ikut menyala saat chapter di-hover */}
                   <div
                     aria-hidden="true"
-                    className={`h-9 w-px transition-all duration-500 ${
+                    className={`h-9 w-px transition-all duration-300 ${
                       isOtw
                         ? 'bg-gradient-to-b from-amber-300/90 to-amber-300/20'
                         : isHighlighted
@@ -657,13 +904,24 @@ export default function PerjalananPage({ onNavigate }) {
                   {/* Season Card */}
                   <button
                     type="button"
+                    onMouseDown={() => {
+                      pointerDownSeasonIdRef.current = season.id;
+                    }}
                     onClick={() => openSeasonModal(season.id, true)}
-                    className="relative w-full text-center focus:outline-none cursor-pointer"
+                    className={`relative w-full text-center focus:outline-none cursor-pointer transition-opacity duration-300 ${
+                      isHighlighted ? 'opacity-100' : 'opacity-90 hover:opacity-100'
+                    }`}
                   >
                     {/* Watermark Angka Romawi samar ala crest chapter WuWa */}
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 select-none font-roman text-7xl font-bold text-white/[0.045] transition-colors duration-500 group-hover/chapter:text-emerald-300/[0.08]"
+                      className={`pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 select-none font-roman text-7xl font-bold transition-colors duration-300 ${
+                        isHighlighted
+                          ? isOtw
+                            ? 'text-amber-300/[0.09]'
+                            : 'text-emerald-300/[0.085]'
+                          : 'text-white/[0.045] group-hover/chapter:text-emerald-300/[0.08]'
+                      }`}
                     >
                       {season.roman}
                     </span>
@@ -684,13 +942,13 @@ export default function PerjalananPage({ onNavigate }) {
                     </p>
 
                     <div
-                      className={`mt-2.5 overflow-hidden rounded-xl border transition-all duration-300 will-change-transform ${
+                      className={`mt-2.5 overflow-hidden rounded-xl border transition-all duration-300 ${
                         isArriving
                           ? 'border-emerald-300 shadow-[0_18px_44px_rgba(52,211,153,0.42)] -translate-y-1.5'
                           : isOtw
-                            ? 'border-amber-300/35 shadow-[0_12px_32px_rgba(0,0,0,0.52)] group-hover/chapter:border-amber-300/80 group-hover/chapter:shadow-[0_18px_42px_rgba(251,191,36,0.28)] group-hover/chapter:-translate-y-1.5'
+                            ? 'border-amber-300/40 shadow-[0_12px_32px_rgba(0,0,0,0.52)] group-hover/chapter:border-amber-300/85 group-hover/chapter:shadow-[0_18px_42px_rgba(251,191,36,0.28)] group-hover/chapter:-translate-y-1.5'
                             : isHighlighted
-                              ? 'border-emerald-300/80 shadow-[0_16px_38px_rgba(16,185,129,0.3)] -translate-y-1 group-hover/chapter:-translate-y-1.5'
+                              ? 'border-emerald-300/80 shadow-[0_16px_38px_rgba(16,185,129,0.28)] -translate-y-1 group-hover/chapter:-translate-y-1.5'
                               : 'border-white/18 shadow-[0_12px_32px_rgba(0,0,0,0.52)] group-hover/chapter:border-emerald-300/70 group-hover/chapter:shadow-[0_18px_42px_rgba(16,185,129,0.24)] group-hover/chapter:-translate-y-1.5'
                       }`}
                     >
@@ -707,9 +965,9 @@ export default function PerjalananPage({ onNavigate }) {
                               <img
                                 src={assetUrl(season.cover)}
                                 alt={`${season.label} ${season.judul}`}
-                                loading="lazy"
+                                decoding="async"
                                 draggable={false}
-                                className="block h-full w-full object-cover transition-transform duration-500 will-change-transform group-hover/chapter:scale-105"
+                                className="block h-full w-full object-cover transition-transform duration-500 group-hover/chapter:scale-105"
                               />
                             </div>
                             <div className="pointer-events-none absolute -inset-px z-10 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
@@ -755,29 +1013,48 @@ export default function PerjalananPage({ onNavigate }) {
       </div>
 
       {/* ===================================================================== */}
-      {/* FLOATING DOCK NAVIGASI TENGAH BAWAH + HOVER PREVIEW LABEL             */}
+      {/* FLOATING DOCK TENGAH BAWAH + LIVE FOCUS PILL + PROGRESS HAIRLINE      */}
       {/* ===================================================================== */}
-      <div className="flex w-full flex-col items-center gap-2 px-4 pt-2 sm:px-6">
-        {/* Mini label melayang halus saat hover tombol Romawi di dock */}
-        <div className="h-5 flex items-center justify-center">
-          {dockHoveredSeason && (
-            <span className="modal-content-fade rounded-full border border-white/12 bg-[#0b1117]/80 px-3 py-0.5 font-mono text-[11px] text-slate-200 backdrop-blur-md">
-              <strong className="text-emerald-300">{dockHoveredSeason.label}</strong> ·{' '}
-              {dockHoveredSeason.judul}
+      <div className="flex w-full flex-col items-center gap-2.5 px-4 pt-1 sm:px-6">
+        {/* Live Chapter Focus Pill — selalu menampilkan chapter yang sedang di tengah atau di-hover */}
+        {previewSeason && (
+          <button
+            type="button"
+            onClick={() => openSeasonModal(previewSeason.id, false)}
+            className="group inline-flex max-w-full items-center gap-2 rounded-full border border-white/12 bg-[#0b1117]/78 px-3.5 py-1 font-mono text-[11px] text-slate-200 backdrop-blur-md transition-colors hover:border-emerald-400/45 hover:text-white cursor-pointer"
+            title={`Buka detail ${previewSeason.label}: ${previewSeason.judul}`}
+          >
+            <span
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                previewSeason.status === 'otw' ? 'bg-amber-300' : 'bg-emerald-400'
+              }`}
+            />
+            <span
+              className={`font-bold ${
+                previewSeason.status === 'otw' ? 'text-amber-300' : 'text-emerald-300'
+              }`}
+            >
+              CHAPTER {previewSeason.roman}
             </span>
-          )}
-        </div>
+            <span className="text-slate-600">·</span>
+            <span className="truncate font-sans font-semibold text-slate-100">
+              {previewSeason.judul}
+            </span>
+            <span className="hidden sm:inline text-slate-500">· {previewSeason.periode}</span>
+          </button>
+        )}
 
         <div
           role="navigation"
           aria-label="Navigasi Chapter Journey Log"
-          className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/14 bg-[#0b1117]/82 px-2.5 py-2 shadow-[0_14px_38px_rgba(0,0,0,0.48)] backdrop-blur-xl"
+          className="relative overflow-hidden inline-flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/14 bg-[#0b1117]/84 px-2.5 pt-2 pb-2.5 shadow-[0_14px_38px_rgba(0,0,0,0.48)] backdrop-blur-xl"
         >
           <button
             type="button"
-            onClick={() => scrollTrackBy(-500)}
-            className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] p-2 text-slate-200 transition-colors hover:border-emerald-400/40 hover:bg-white/[0.1] hover:text-white cursor-pointer"
-            aria-label="Geser perjalanan ke kiri"
+            disabled={activeCenterIndex <= 0}
+            onClick={() => stepTrackChapter(-1)}
+            className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] p-2 text-slate-200 transition-colors hover:border-emerald-400/40 hover:bg-white/[0.1] hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+            aria-label="Geser ke chapter sebelumnya"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -816,12 +1093,25 @@ export default function PerjalananPage({ onNavigate }) {
 
           <button
             type="button"
-            onClick={() => scrollTrackBy(500)}
-            className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] p-2 text-slate-200 transition-colors hover:border-emerald-400/40 hover:bg-white/[0.1] hover:text-white cursor-pointer"
-            aria-label="Geser perjalanan ke kanan"
+            disabled={activeCenterIndex >= chronologicalSeasons.length - 1}
+            onClick={() => stepTrackChapter(1)}
+            className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] p-2 text-slate-200 transition-colors hover:border-emerald-400/40 hover:bg-white/[0.1] hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+            aria-label="Geser ke chapter berikutnya"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
+
+          {/* Horizon Progress Hairline — sinkron halus mengikuti posisi timeline (0 re-render) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-3 bottom-0.5 h-[2px] overflow-hidden rounded-full bg-white/8"
+          >
+            <div
+              ref={progressBarRef}
+              className="h-full w-full origin-left rounded-full bg-gradient-to-r from-emerald-400 via-sky-300 to-amber-300 opacity-80"
+              style={{ transform: 'scaleX(1)' }}
+            />
+          </div>
         </div>
       </div>
 
@@ -840,8 +1130,10 @@ export default function PerjalananPage({ onNavigate }) {
             aria-labelledby="season-modal-title"
           >
             <div
-              className={`relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0f161f]/96 shadow-[0_28px_72px_rgba(0,0,0,0.75)] backdrop-blur-2xl transition-all duration-300 sm:h-[600px] sm:max-h-[85vh] ${
-                isModalVisible ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
+              className={`relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0f161f]/96 shadow-[0_28px_72px_rgba(0,0,0,0.75)] backdrop-blur-2xl transition-all duration-300 ease-out sm:h-[600px] sm:max-h-[85vh] ${
+                isModalVisible
+                  ? 'scale-100 opacity-100 translate-y-0'
+                  : 'scale-[0.96] opacity-0 translate-y-2'
               }`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -957,7 +1249,7 @@ export default function PerjalananPage({ onNavigate }) {
               </div>
 
               {/* 2. BODY KONTEN (Flex-1, scrollable hanya di area tengah) */}
-              <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+              <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
                 <div key={`body-${activeModalSeason.id}`} className="modal-content-fade space-y-5">
                   <div className="space-y-2">
                     <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-300/90">

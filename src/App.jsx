@@ -11,6 +11,8 @@ import PercakapanPage from './pages/PercakapanPage';
 import AktivitasPage from './pages/AktivitasPage';
 import AdminPage from './pages/AdminPage';
 import { BACKGROUNDS, PAGE_BACKGROUNDS } from './data/backgrounds';
+import { scheduleSilentPreload } from './utils/preloadAssets';
+import { resetBodyScrollLock } from './utils/scrollLock';
 
 const VALID_PAGES = new Set([
   'home',
@@ -39,6 +41,11 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
+  // Silent preload cover Journey Log & wallpaper saat browser idle (tanpa loading screen)
+  useEffect(() => {
+    return scheduleSilentPreload(getPageFromHash());
+  }, []);
+
   const activeBgSrc = useMemo(() => {
     const targetId = bgChoice === 'auto' ? PAGE_BACKGROUNDS[activePage] || BACKGROUNDS[0].id : bgChoice;
     const found = BACKGROUNDS.find((bg) => bg.id === targetId) || BACKGROUNDS[0];
@@ -64,6 +71,7 @@ export default function App() {
       setKeuanganSeasonId(options.seasonId || null);
     }
 
+    resetBodyScrollLock();
     setActivePage(target);
     const nextHash = `#${target}`;
     if (window.location.hash !== nextHash) {

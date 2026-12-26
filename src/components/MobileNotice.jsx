@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Monitor, X } from 'lucide-react';
 
@@ -11,6 +11,7 @@ const STORAGE_KEY = 'ruminity_mobile_notice_dismissed';
 export default function MobileNotice() {
   const [shouldRender, setShouldRender] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
+  const dismissTimerRef = useRef(null);
 
   useEffect(() => {
     const isMobileViewport = window.matchMedia('(max-width: 767px)').matches;
@@ -22,12 +23,21 @@ export default function MobileNotice() {
       // Abaikan jika sessionStorage tidak tersedia
     }
 
+    let raf1 = null;
+    let raf2 = null;
     const showTimer = setTimeout(() => {
       setShouldRender(true);
-      requestAnimationFrame(() => setIsVisible(true));
+      raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setIsVisible(true));
+      });
     }, 350);
 
-    return () => clearTimeout(showTimer);
+    return () => {
+      clearTimeout(showTimer);
+      if (raf1) cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
+    };
   }, []);
 
   const dismiss = () => {
@@ -37,7 +47,8 @@ export default function MobileNotice() {
     } catch {
       // Abaikan
     }
-    setTimeout(() => setShouldRender(false), 300);
+    if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
+    dismissTimerRef.current = setTimeout(() => setShouldRender(false), 300);
   };
 
   if (!shouldRender) return null;

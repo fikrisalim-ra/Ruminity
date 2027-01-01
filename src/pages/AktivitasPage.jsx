@@ -41,11 +41,10 @@ export default function AktivitasPage() {
             </h1>
 
             <p className="mx-auto max-w-2xl text-sm sm:text-base leading-relaxed text-slate-300">
-              Papan pantau aktivitas bermain seluruh member di server Minecraft Ruminity secara{' '}
+              Dashboard aktivitas bermain seluruh member di server Minecraft Ruminity secara{' '}
               <strong>terbuka tanpa perlu login</strong> (terinspirasi dari konsep{' '}
               <span className="font-mono text-emerald-300">N.A.N.A</span>), lengkap dengan{' '}
-              <strong>pengingat istirahat otomatis</strong> di chat in-game menggunakan pesan
-              template statis (tanpa AI).
+              <strong>pengingat istirahat otomatis</strong> di chat in-game.
             </p>
           </div>
 
@@ -89,9 +88,8 @@ export default function AktivitasPage() {
                           </span>
                         </div>
                         <span
-                          className={`font-mono text-[11px] font-semibold ${
-                            p.warning ? 'text-amber-300' : 'text-emerald-300'
-                          }`}
+                          className={`font-mono text-[11px] font-semibold ${p.warning ? 'text-amber-300' : 'text-emerald-300'
+                            }`}
                         >
                           {p.durasi}
                         </span>
@@ -168,11 +166,10 @@ export default function AktivitasPage() {
                     <div key={bar.jam} className="flex flex-1 flex-col items-center gap-1.5 h-full justify-end">
                       <div className="relative flex w-full flex-1 items-end">
                         <div
-                          className={`w-full rounded-t-md transition-all ${
-                            bar.puncak
+                          className={`w-full rounded-t-md transition-all ${bar.puncak
                               ? 'bg-gradient-to-t from-emerald-600 to-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.4)]'
                               : 'bg-white/18'
-                          }`}
+                            }`}
                           style={{ height: `${bar.persen}%` }}
                         />
                       </div>

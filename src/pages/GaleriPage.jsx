@@ -72,16 +72,14 @@ const GalleryPhotoCard = memo(function GalleryPhotoCard({
         aria-label={item.caption || `Buka foto ${item.kategori} ${item.season}`}
       >
         <div
-          className={`relative overflow-hidden bg-[#0c1218] ${
-            isLoaded ? '' : 'aspect-video min-h-[200px]'
-          }`}
+          className={`relative overflow-hidden bg-[#0c1218] ${isLoaded ? '' : 'aspect-video min-h-[200px]'
+            }`}
         >
           {/* Skeleton shimmer gelap sementara gambar masih loading */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 z-[5] transition-opacity duration-300 ${
-              isLoaded ? 'opacity-0' : 'opacity-100 skeleton-shimmer'
-            }`}
+            className={`pointer-events-none absolute inset-0 z-[5] transition-opacity duration-300 ${isLoaded ? 'opacity-0' : 'opacity-100 skeleton-shimmer'
+              }`}
           />
 
           <img
@@ -92,15 +90,13 @@ const GalleryPhotoCard = memo(function GalleryPhotoCard({
             decoding="async"
             onLoad={() => setIsLoaded(true)}
             onError={() => setIsLoaded(true)}
-            className={`relative z-0 block h-auto w-full object-cover transition-[opacity,transform] duration-300 ease-out group-hover:scale-[1.03] ${
-              isLoaded ? 'opacity-100' : 'opacity-0'
-            }`}
+            className={`relative z-0 block h-auto w-full object-cover transition-[opacity,transform] duration-300 ease-out group-hover:scale-[1.03] ${isLoaded ? 'opacity-100' : 'opacity-0'
+              }`}
           />
 
           <div
-            className={`pointer-events-none absolute -inset-x-px -bottom-px z-10 h-16 bg-gradient-to-t from-black/78 via-black/25 to-transparent transition-opacity duration-300 ${
-              isLoaded ? 'opacity-85 group-hover:opacity-100' : 'opacity-0'
-            }`}
+            className={`pointer-events-none absolute -inset-x-px -bottom-px z-10 h-16 bg-gradient-to-t from-black/78 via-black/25 to-transparent transition-opacity duration-300 ${isLoaded ? 'opacity-85 group-hover:opacity-100' : 'opacity-0'
+              }`}
           />
 
           <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 flex flex-wrap items-center gap-1.5">
@@ -334,15 +330,15 @@ export default function GaleriPage({ initialFilter, onNavigate }) {
             <div className="inline-flex items-center gap-2 rounded-lg border border-purple-400/30 bg-purple-500/12 px-3.5 py-2 text-xs text-purple-200">
               <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-300" />
               <span>
-                Hover foto berlabel <strong>Lore</strong> untuk pop-up deskripsi ala Minecraft
+                Beberapa gambar bisa dihover untuk nampilin pop up <strong>deskripsi / lore</strong>
               </span>
             </div>
 
             <div className="inline-flex flex-wrap items-center gap-2 rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-3.5 py-2 text-xs text-slate-200">
               <Send className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
               <span>
-                Punya screenshot keren atau clip kocak? Kamu bisa banget kirim ke admin buat ikut
-                dipajang di sini!
+                Punya screenshot keren atau clip bagus? Bisa banget kamu kirim ke admin buat masuk
+                ke web galeri!
               </span>
               {onNavigate && (
                 <button
@@ -375,18 +371,16 @@ export default function GaleriPage({ initialFilter, onNavigate }) {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveCategory(cat)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs sm:text-sm font-medium transition-all cursor-pointer ${
-                    active
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs sm:text-sm font-medium transition-all cursor-pointer ${active
                       ? 'border-emerald-400/50 bg-emerald-500/18 text-emerald-100'
                       : 'border-white/10 bg-white/[0.04] text-slate-300 hover:border-white/25 hover:text-white'
-                  }`}
+                    }`}
                 >
                   {cat === 'Clip' && <Film className="h-3.5 w-3.5 text-purple-300" />}
                   <span>{cat}</span>
                   <span
-                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
-                      active ? 'bg-emerald-400/20 text-emerald-200' : 'bg-black/35 text-slate-400'
-                    }`}
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${active ? 'bg-emerald-400/20 text-emerald-200' : 'bg-black/35 text-slate-400'
+                      }`}
                   >
                     {categoryCounts[cat] ?? 0}
                   </span>
@@ -497,18 +491,16 @@ export default function GaleriPage({ initialFilter, onNavigate }) {
       {activePhoto &&
         createPortal(
           <div
-            className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/88 p-3 sm:p-6 backdrop-blur-md transition-opacity duration-300 ${
-              isLightboxVisible ? 'opacity-100' : 'opacity-0'
-            }`}
+            className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/88 p-3 sm:p-6 backdrop-blur-md transition-opacity duration-300 ${isLightboxVisible ? 'opacity-100' : 'opacity-0'
+              }`}
             onClick={closeLightbox}
             role="dialog"
             aria-modal="true"
             aria-label="Preview Foto Fullscreen"
           >
             <div
-              className={`glass-card-strong relative flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden transition-all duration-300 ${
-                isLightboxVisible ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
-              }`}
+              className={`glass-card-strong relative flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden transition-all duration-300 ${isLightboxVisible ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
+                }`}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-black/35 px-4 py-3">
@@ -550,13 +542,12 @@ export default function GaleriPage({ initialFilter, onNavigate }) {
                   key={activePhoto.id}
                   src={assetUrl(activePhoto.src)}
                   alt={activePhoto.caption || `${activePhoto.kategori} ${activePhoto.season}`}
-                  className={`max-h-[68vh] w-auto max-w-full rounded-lg object-contain ${
-                    lightboxDir === 'right'
+                  className={`max-h-[68vh] w-auto max-w-full rounded-lg object-contain ${lightboxDir === 'right'
                       ? 'lightbox-slide-right'
                       : lightboxDir === 'left'
                         ? 'lightbox-slide-left'
                         : 'modal-content-fade'
-                  }`}
+                    }`}
                 />
 
                 {filteredPhotos.length > 1 && (
@@ -584,30 +575,29 @@ export default function GaleriPage({ initialFilter, onNavigate }) {
               {(activePhoto.caption?.trim() ||
                 activePhoto.deskripsi?.trim() ||
                 activePhoto.builder?.trim()) && (
-                <div className="border-t-2 border-purple-500/45 bg-[#100010]/95 px-4 py-3.5 sm:px-5">
-                  <div className="space-y-1">
-                    {activePhoto.caption?.trim() && (
-                      <p
-                        className={`font-mono text-sm font-bold ${
-                          RARITY_LIGHTBOX_COLOR[activePhoto.rarity] || RARITY_LIGHTBOX_COLOR.uncommon
-                        }`}
-                      >
-                        {activePhoto.caption}
-                      </p>
-                    )}
-                    {activePhoto.deskripsi?.trim() && (
-                      <p className="text-sm leading-relaxed text-[#d4bfff] whitespace-pre-line">
-                        {activePhoto.deskripsi}
-                      </p>
-                    )}
-                    {activePhoto.builder?.trim() && (
-                      <p className="font-mono text-xs text-emerald-300">
-                        By: <span className="text-white">{activePhoto.builder}</span>
-                      </p>
-                    )}
+                  <div className="border-t-2 border-purple-500/45 bg-[#100010]/95 px-4 py-3.5 sm:px-5">
+                    <div className="space-y-1">
+                      {activePhoto.caption?.trim() && (
+                        <p
+                          className={`font-mono text-sm font-bold ${RARITY_LIGHTBOX_COLOR[activePhoto.rarity] || RARITY_LIGHTBOX_COLOR.uncommon
+                            }`}
+                        >
+                          {activePhoto.caption}
+                        </p>
+                      )}
+                      {activePhoto.deskripsi?.trim() && (
+                        <p className="text-sm leading-relaxed text-[#d4bfff] whitespace-pre-line">
+                          {activePhoto.deskripsi}
+                        </p>
+                      )}
+                      {activePhoto.builder?.trim() && (
+                        <p className="font-mono text-xs text-emerald-300">
+                          By: <span className="text-white">{activePhoto.builder}</span>
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
             </div>
           </div>,
           document.body
